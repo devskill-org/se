@@ -949,14 +949,35 @@ body.light-theme .gap-list li {
 
 .lab-task code,
 .lab-goal code,
+.callout-box code,
+.concept-card code,
+.os-guide-container code:not(.code-cmd),
+.pitfalls-list code,
+.checkpoint-list code,
+.cheatsheet-card code,
+.plan-focus-text code,
+.topic-summary code,
 kbd {
   background: var(--bg-tertiary);
-  padding: 0.15rem 0.35rem;
+  padding: 0.12rem 0.35rem;
   border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   border: 1px solid var(--border-color);
   color: #38bdf8;
+}
+
+body.light-theme .lab-task code,
+body.light-theme .lab-goal code,
+body.light-theme .callout-box code,
+body.light-theme .concept-card code,
+body.light-theme .os-guide-container code:not(.code-cmd),
+body.light-theme .pitfalls-list code,
+body.light-theme .checkpoint-list code,
+body.light-theme .cheatsheet-card code,
+body.light-theme .plan-focus-text code,
+body.light-theme .topic-summary code {
+  color: var(--accent-blue);
 }
 
 kbd {

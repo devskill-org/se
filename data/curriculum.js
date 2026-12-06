@@ -6,7 +6,7 @@ const CURRICULUM_DATA = {
       id: "phase-1",
       name: "Phase 1: Developer Environment & Linux Foundations",
       duration: "Weeks 1 - 2",
-      description: "Mastering the developer's core workstation: Linux process lifecycle, streams, pipes, background jobs, and Git internals.",
+      description: "Mastering the developer's core workstation: Linux process lifecycle, streams, pipes, Git version control, and practical GitHub project workflows.",
       modules: [
         {
           id: "linux-cli",
@@ -113,64 +113,421 @@ const CURRICULUM_DATA = {
           ]
         },
         {
-          id: "git",
-          title: "Git & Version Control Mastery",
+          id: "git-basics",
+          title: "Git & GitHub Basics",
           category: "Requested Core",
-          badge: "Fundamental",
-          icon: "🌿",
-          summary: "Directed Acyclic Graphs (DAG), interactive rebasing, merge vs rebase, resolving conflicts, and trunk-based workflow.",
-          whyItMatters: "Git is not just about `add`, `commit`, and `push`. Understanding Git's data structure prevents devastating data loss, keeps history clean for bisecting bugs, and streamlines team collaboration.",
-          mentalModel: "Git is a content-addressable storage engine storing a Directed Acyclic Graph (DAG) of immutable commit objects. A branch is merely a lightweight movable pointer (a 41-byte text file) pointing to a commit hash. HEAD points to where you currently are.",
+          badge: "Basic",
+          icon: "🐙",
+          summary: "GitHub account & 2FA setup, CLI authentication, initializing & cloning repositories, .gitignore hygiene, feature branches, and Pull Requests.",
+          whyItMatters: "Before shipping features on an engineering team, you need a reliable way to checkpoint work locally, back up code remotely, and propose changes safely. Proper GitHub account security, `.gitignore` discipline, and everyday branch-and-Pull-Request habits prevent leaked secrets and let you contribute smoothly from Day 1.",
+          mentalModel: "Git tracks project snapshots across three local areas: your **Working Directory** (files on disk), the **Staging Index** (`git add` — your next proposed snapshot), and the **Local `.git` Repository** (`git commit` — permanent version history). **GitHub** hosts your **Remote Repository** (`origin`), acting as the shared hub for backups, **Pull Requests** (peer code review), and **Branch Protection**.",
+          guides: {
+            sectionLabel: "🚀 Step-by-Step Practical Guide: GitHub Setup & Starting a Project",
+            icon: "🐙",
+            title: "From Zero to Live GitHub Repository & First Pull Request",
+            subtitle: "Follow these three foundational workflows to set up a secure GitHub account, connect your terminal, publish a new repository, and ship your first Pull Request.",
+            tabs: [
+              {
+                id: "gh-basic-account",
+                icon: "👤",
+                label: "1. GitHub Account & Auth Setup",
+                banner: {
+                  type: "info",
+                  icon: "🔐",
+                  title: "Modern GitHub Security: Plain Passwords No Longer Work",
+                  desc: "GitHub permanently disabled account password authentication for `git push` and `git clone` over HTTPS. Authenticate your terminal using **GitHub CLI (`gh`)** (fastest), **SSH keys** (deep-dived in Phase 2), or a **Fine-Grained Personal Access Token (PAT)**."
+                },
+                steps: [
+                  {
+                    title: "Create Your GitHub Account & Pick a Professional Handle",
+                    desc: "Visit `https://github.com/signup` and register. Choose a clean, recognizable username (e.g., `alex-dev` or `jsmith`)—it forms every repository URL (`github.com/<username>/<repo>`) you share on resumes and Pull Requests. Verify your email address and add your name/avatar under **Settings → Public profile**."
+                  },
+                  {
+                    title: "Enable Two-Factor Authentication (2FA) & Commit Email Privacy",
+                    desc: "1) Open **Settings → Password and authentication** and enable **2FA** via an Authenticator app or Passkey (required by GitHub and engineering orgs). 2) Open **Settings → Emails**, check **\"Keep my email addresses private\"**, and copy your GitHub-provided noreply address (`<id>+<username>@users.noreply.github.com`) so your personal inbox is never exposed in public commit logs."
+                  },
+                  {
+                    title: "Configure Local Git Identity & Modern Defaults",
+                    desc: "Set your global `user.name` and `user.email` to match your GitHub account so commits link to your profile, default new repositories to `main`, and auto-link upstream branches on push.",
+                    cmd: "git config --global user.name \"Your Full Name\" &&\ngit config --global user.email \"<id>+<username>@users.noreply.github.com\" &&\ngit config --global init.defaultBranch main &&\ngit config --global push.autoSetupRemote true",
+                    cmdDesc: "Saves your GitHub-linked author identity and modern defaults into ~/.gitconfig"
+                  },
+                  {
+                    title: "Install GitHub CLI (`gh`) & Authenticate Your Terminal",
+                    desc: "Install the official GitHub CLI (`brew install gh` on macOS, or `sudo apt install gh` on Ubuntu/WSL 2) and run `gh auth login`. Select **GitHub.com → HTTPS → Yes (authenticate Git with GitHub credentials) → Login with a web browser**. This configures your OS credential helper automatically.",
+                    cmd: "gh auth login && gh auth status",
+                    cmdDesc: "Completes browser-based OAuth login, wires Git HTTPS credentials, and verifies active session"
+                  }
+                ]
+              },
+              {
+                id: "gh-basic-local-first",
+                icon: "📁",
+                label: "2. Start Project (Local → GitHub)",
+                banner: {
+                  type: "emerald",
+                  icon: "⭐️",
+                  title: "Workflow A: Create Locally & Publish to GitHub (Most Common)",
+                  desc: "Use this workflow whenever you start coding a new project on your machine and want to publish it to a brand-new GitHub repository."
+                },
+                steps: [
+                  {
+                    title: "Create Project Folder & Initialize Local Git Repository",
+                    desc: "Create your project directory and run `git init` to initialize the hidden `.git/` object store on branch `main`.",
+                    cmd: "mkdir my-fullstack-app && cd my-fullstack-app && git init",
+                    cmdDesc: "Creates project directory and initializes an empty local Git repository"
+                  },
+                  {
+                    title: "Create README.md & .gitignore Before Your First Commit",
+                    desc: "Always add `.gitignore` **before** staging code so secrets (`.env`), OS junk (`.DS_Store`), and heavy dependency folders (`node_modules/`, `.venv/`) never enter version history.",
+                    cmd: "printf \"# My Fullstack App\\n\\nSetup instructions and architecture overview.\\n\" > README.md &&\nprintf \"node_modules/\\n.venv/\\n.env\\n.DS_Store\\ndist/\\n*.log\\n\" > .gitignore",
+                    cmdDesc: "Bootstraps project documentation and ignore rules to prevent secret or dependency leaks"
+                  },
+                  {
+                    title: "Verify Status, Stage Files & Make Root Commit",
+                    desc: "Run `git status` to verify what will be tracked, stage your starter files into the Index, and create the initial commit.",
+                    cmd: "git status && git add . && git commit -m \"chore: initialize project with README and .gitignore\"",
+                    cmdDesc: "Stages files and records the root commit snapshot on local 'main'"
+                  },
+                  {
+                    title: "Create GitHub Repository & Push `main` Upstream",
+                    desc: "**Option 1 (CLI — 1 command):** Run `gh repo create` below to create the repo on GitHub, attach `origin`, and push `main`. **Option 2 (GitHub Web UI):** Click **+ → New repository** at `github.com/new`, enter `my-fullstack-app`, choose **Public** or **Private**, **leave README / .gitignore / License UNCHECKED**, click **Create repository**, then run `git remote add origin https://github.com/<username>/my-fullstack-app.git && git push -u origin main`.",
+                    cmd: "gh repo create my-fullstack-app --public --source=. --remote=origin --push",
+                    cmdDesc: "Creates the remote repository on GitHub, links 'origin', and pushes local 'main'"
+                  }
+                ],
+                warning: {
+                  title: "Avoid the 'Unrelated Histories' Trap",
+                  desc: "When pushing an existing local repo via the GitHub Web UI, **leave \"Add a README file\" unchecked**. Generating a README on GitHub while you already have local commits creates two conflicting root commits, causing `git push` to fail with `rejected - fetch first`."
+                }
+              },
+              {
+                id: "gh-basic-clone-pr",
+                icon: "🔀",
+                label: "3. Clone, Branch & First PR",
+                banner: {
+                  type: "blue",
+                  icon: "🤝",
+                  title: "Workflow B: Clone from GitHub & Ship via Feature Pull Requests",
+                  desc: "Use this when bootstrapping directly on GitHub (with starter templates/licenses) or joining a team codebase. Production teams protect `main`—every feature or bugfix ships through a short-lived branch and a Pull Request (PR)."
+                },
+                steps: [
+                  {
+                    title: "Create Initialized Repo on GitHub (or Pick Team Repo) & Clone",
+                    desc: "To start directly on GitHub: visit `github.com/new`, name your repo, **check** *\"Add a README file\"*, pick a `.gitignore` template (e.g., `Node` or `Python`) and an `MIT License`, and click **Create repository**. Then `git clone` it—`origin` and branch tracking are configured automatically.",
+                    cmd: "git clone https://github.com/<username>/my-fullstack-app.git && cd my-fullstack-app && git remote -v",
+                    cmdDesc: "Clones the remote repository locally and verifies 'origin' fetch/push URLs"
+                  },
+                  {
+                    title: "Protect `main` & Create a Focused Feature Branch",
+                    desc: "On GitHub, open **Settings → Rules → Rulesets** (or **Branches**) to require Pull Requests on `main`. Locally, pull the latest `main` and create a descriptive branch (`feat/`, `fix/`, `docs/`, `chore/`).",
+                    cmd: "git switch main && git pull && git switch -c feat/health-endpoint",
+                    cmdDesc: "Updates local 'main' from GitHub and switches to a new isolated feature branch"
+                  },
+                  {
+                    title: "Review Diffs, Commit Atomically & Push Branch to GitHub",
+                    desc: "Inspect exact line edits with `git diff` before staging, write a Conventional Commit explaining *why* the change exists, and push your branch to `origin`.",
+                    cmd: "git diff && git add -A && git commit -m \"feat(api): add /health readiness endpoint\" && git push -u origin feat/health-endpoint",
+                    cmdDesc: "Reviews changes, creates an atomic commit, and publishes the branch to GitHub"
+                  },
+                  {
+                    title: "Open Pull Request, Pass Review & Sync `main`",
+                    desc: "Click **Compare & pull request** on GitHub (or run `gh pr create`), describe what changed and how to test it, review the **Files changed** tab, click **Squash and merge**, and pull the updated `main` locally.",
+                    cmd: "gh pr create --title \"feat(api): add /health readiness endpoint\" --body \"Adds /health route for uptime probes.\" &&\n# Once approved and merged on GitHub:\ngit switch main && git pull --prune",
+                    cmdDesc: "Opens a GitHub Pull Request from terminal, then syncs local 'main' and prunes merged remote refs"
+                  }
+                ]
+              }
+            ]
+          },
           keyConcepts: [
             {
-              name: "Git's Three Trees & Object Model",
-              desc: "Working Directory, Staging Area (Index), and Git Repository (.git commit history). Blobs, trees, commits, and tags."
+              name: "GitHub Account Security & Author Identity",
+              desc: "Matching `git config user.email` to your verified (or `@users.noreply.github.com`) GitHub email links commits to your profile. Authenticate terminal Git traffic with `gh auth login`, SSH keys, or Fine-Grained PATs—never plain passwords."
             },
             {
-              name: "Merge vs Rebase",
-              desc: "Merge commits preserve historical branch topology. Rebase rewrites commit history onto a new base commit for a linear, bisectable log."
+              name: "Git's Three Local Areas",
+              desc: "Working Directory (edited files on disk) → Staging Index (`git add` prepares the exact snapshot) → Local `.git` Repository (`git commit` permanently saves the snapshot). Inspect state anytime with `git status` and `git diff`."
             },
             {
-              name: "Interactive Rebase (git rebase -i)",
-              desc: "Squashing micro-commits, rewording commit messages, dropping unwanted commits, and splitting changes before raising PRs."
+              name: "Project Hygiene: .gitignore, README & LICENSE",
+              desc: "Every clean repo starts with `README.md` (setup & architecture), `.gitignore` (blocking `.env` secrets, `.DS_Store`, `node_modules/`, `.venv/`), and an explicit `LICENSE` when sharing code publicly."
             },
             {
-              name: "Merge Conflict Resolution",
-              desc: "Understanding `<<<<<<< HEAD`, `=======`, and `>>>>>>>`. 3-way merge tools (vimdiff, VS Code, delta), and `git rerere`."
+              name: "Remotes: origin, clone, fetch, pull & push",
+              desc: "`git remote -v` maps short aliases like `origin` to your GitHub URL. `git fetch` downloads remote updates without touching working files, `git pull` fetches and integrates updates, and `git push` uploads local commits."
             },
             {
-              name: "Safety Nets: reflog & reset",
-              desc: "`git reflog` records every movement of HEAD. Even 'deleted' commits can be recovered if not yet garbage-collected."
+              name: "Feature Branching & Conventional Commits",
+              desc: "Keep `main` deployable at all times. Create short-lived branches (`git switch -c feat/login` or `fix/null-check`) and write structured Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`) explaining *why*."
+            },
+            {
+              name: "GitHub Pull Requests & Branch Protection",
+              desc: "Pull Requests (PRs) are where teams review diffs, leave inline comments, and run automated checks before code enters `main`. Branch Protection rulesets enforce PR reviews and block direct pushes to `main`."
             }
           ],
           commands: [
-            { cmd: "git log --oneline --graph --decorate --all", desc: "Visualize the commit DAG across all branches" },
-            { cmd: "git rebase -i HEAD~4", desc: "Interactively tidy the last 4 commits (squash, reword, fixup)" },
-            { cmd: "git stash push -m 'wip-feature' && git stash pop", desc: "Stash uncommitted changes with description" },
-            { cmd: "git reflog", desc: "View history of HEAD positions to recover lost commits" },
-            { cmd: "git bisect start HEAD <good-hash>", desc: "Binary search history to find the exact commit that introduced a bug" }
+            { cmd: "git config --global user.name \"Your Name\" && git config --global user.email \"you@users.noreply.github.com\" && git config --global init.defaultBranch main", desc: "Set global Git author identity matching your GitHub account and default to 'main'" },
+            { cmd: "gh auth login && gh auth status", desc: "Authenticate your terminal with GitHub via browser OAuth and verify session" },
+            { cmd: "git init && git status", desc: "Initialize a new local Git repository and inspect working tree status" },
+            { cmd: "git diff && git diff --staged", desc: "Inspect unstaged file edits vs changes already staged for the next commit" },
+            { cmd: "git add . && git commit -m \"chore: initial project structure\"", desc: "Stage files and record a commit snapshot in local history" },
+            { cmd: "gh repo create my-project --public --source=. --remote=origin --push", desc: "Create a new GitHub repository from the current folder, link 'origin', and push 'main'" },
+            { cmd: "git remote add origin https://github.com/<username>/<repo>.git && git push -u origin main", desc: "Manually connect an existing local repo to an empty GitHub repository and push upstream" },
+            { cmd: "git clone https://github.com/<username>/<repo>.git", desc: "Download an existing GitHub repository with 'origin' pre-configured" },
+            { cmd: "git switch -c feat/user-auth && git push -u origin feat/user-auth", desc: "Create an isolated feature branch and publish it to GitHub" },
+            { cmd: "gh pr create --fill --web", desc: "Draft a GitHub Pull Request pre-filled from your commits and open in browser" },
+            { cmd: "git switch main && git pull --prune", desc: "Switch back to 'main', pull merged changes, and clean up deleted remote branch refs" }
           ],
           labs: [
             {
-              title: "Lab 2.1: The 'Oops I Deleted It' Recovery with Git Reflog",
-              goal: "Simulate an accidental hard reset (`git reset --hard HEAD~3`) and use `git reflog` to safely restore the repository to the desired commit.",
-              task: "Create 3 commits on a test repo, run hard reset, observe lost commits, run `git reflog`, locate the commit SHA before the reset, and recover with `git reset --hard HEAD@{1}`."
+              title: "Lab 2.1: GitHub Account Setup & Publishing Your First Project",
+              goal: "Set up a hardened GitHub account, authenticate your terminal, initialize a clean local project, and publish it to a protected GitHub repository.",
+              steps: [
+                "Create or sign into your GitHub account at `github.com`, enable **2FA**, and copy your private `@users.noreply.github.com` address under **Settings → Emails**.",
+                "Configure local Git (`user.name`, `user.email`, `init.defaultBranch main`) and authenticate your terminal with `gh auth login`.",
+                "Create a folder `mentorship-sandbox`, run `git init`, and create `README.md` plus a `.gitignore` excluding `.env` and `*.log`.",
+                "Create a dummy `.env` file (`API_SECRET=local-dev-only`), run `git status` to confirm `.gitignore` hides it, then stage and commit `README.md` and `.gitignore`.",
+                "Publish the repo to GitHub using `gh repo create mentorship-sandbox --public --source=. --remote=origin --push` (or via `github.com/new` + `git remote add origin`).",
+                "In your GitHub repo, open **Settings → Rules → Rulesets** (or **Branches**) and create a rule for `main` requiring a Pull Request before merging."
+              ]
             },
             {
-              title: "Lab 2.2: Clean PR Hygiene with Interactive Rebase",
-              goal: "Take a dirty feature branch with 5 messy commits ('fix typo', 'wip', 'wip 2'), rebase interactively to squash into 1 atomic, conventional commit with an informative description."
+              title: "Lab 2.2: Feature Branching & Shipping Your First GitHub Pull Request",
+              goal: "Practice the everyday developer loop: branching off `main`, reviewing diffs, pushing a branch, opening a Pull Request, and syncing after merge.",
+              steps: [
+                "Inside `mentorship-sandbox`, verify you are on an up-to-date `main` (`git status`) and create a branch: `git switch -c docs/setup-guide`.",
+                "Add a 'Local Development' section to `README.md`, then run `git diff` to inspect your exact line additions before staging.",
+                "Stage and commit atomically (`git add README.md && git commit -m \"docs(readme): add local development setup guide\"`), then push with `git push -u origin docs/setup-guide`.",
+                "Open a Pull Request on GitHub (`gh pr create` or via the browser banner), add a short description, and self-review your diff in the **Files changed** tab.",
+                "Merge the PR on GitHub using **Squash and merge**, delete the remote branch, and run `git switch main && git pull --prune` locally."
+              ]
             }
           ],
           pitfalls: [
-            "Force-pushing (`git push --force`) to a shared branch instead of using `--force-with-lease`.",
-            "Committing secrets (`.env`, private keys) and thinking deleting them in the next commit makes them safe (they stay forever in Git history unless rewritten with `filter-repo`).",
-            "Writing vague commit messages ('fixed bug', 'update code') instead of explaining 'why' the change happened."
+            "Committing secrets (`.env`, API keys, private keys) or `node_modules/` before adding `.gitignore`—deleting a leaked secret in a later commit does **not** remove it from GitHub history.",
+            "Checking \"Add a README file\" on GitHub's New Repository screen when you already made local commits, causing divergent root histories (`! [rejected] main -> main (fetch first)`).",
+            "Committing directly onto `main` instead of isolating every change in a focused feature branch (`git switch -c feat/...`).",
+            "Running `git add .` blindly without checking `git status` and `git diff` first, accidentally committing temporary debug logs or broken edits."
           ],
           checkpoint: [
-            "I understand the difference between Working Directory, Staging, and Local Repository.",
-            "I know when to merge and when to rebase, and how interactive rebase keeps PRs clean.",
-            "I know how to use `git reflog` to recover commits after an accidental reset.",
-            "I can confidently resolve merge conflicts and test the merged code before pushing."
+            "I have configured my GitHub account with 2FA, private noreply email, matching local `git config`, and terminal authentication (`gh auth status`).",
+            "I can explain the difference between Working Directory, Staging Index (`git add`), Local Repository (`git commit`), and Remote (`origin`).",
+            "I can initialize a project locally (`git init`, `.gitignore`, `README.md`), publish it to GitHub, and protect `main` with branch rules.",
+            "I can clone a repository, create a feature branch, inspect diffs, push to GitHub, open and merge a Pull Request, and sync local `main`."
+          ]
+        },
+        {
+          id: "git-advanced",
+          title: "Git & GitHub Advanced",
+          category: "Requested Core",
+          badge: "Advanced",
+          icon: "🌿",
+          summary: "Commit DAG internals, merge vs rebase, interactive rebase & autosquash, 3-way PR conflict resolution, forks & upstream, bisect, worktrees, and reflog.",
+          whyItMatters: "Once multiple engineers push to the same GitHub repository daily, basic `add/commit/push` isn't enough. Mastering Git's commit graph lets you polish messy WIP commits into clean reviewable PRs, untangle concurrent merge conflicts without losing teammates' work, revert bad production deploys safely, and recover from any history mistake in seconds.",
+          mentalModel: "Under the hood, `.git/objects` is a content-addressable database storing a **Directed Acyclic Graph (DAG)** of immutable SHA-hashed objects: **blobs** (file contents), **trees** (directories), and **commits** (snapshots pointing to parent SHAs). A branch is merely a 41-byte pointer file, `HEAD` points to your active checkout, and history-rewriting commands (`rebase`, `amend`) mint *new* commit nodes while old commits stay safely recoverable in `reflog`.",
+          guides: {
+            sectionLabel: "🛠️ Advanced Practical Playbook: History Hygiene, Conflicts & Incident Recovery",
+            icon: "🌿",
+            title: "Team-Scale Git & GitHub Workflows",
+            subtitle: "Master the three high-leverage workflows senior engineers rely on daily: polishing PR history with interactive rebase, resolving 3-way conflicts & forks, and recovering from emergencies.",
+            tabs: [
+              {
+                id: "gh-adv-rebase",
+                icon: "✨",
+                label: "1. Clean PRs (Interactive Rebase)",
+                banner: {
+                  type: "emerald",
+                  icon: "⭐️",
+                  title: "Crafting Crisp, Reviewable GitHub Pull Requests",
+                  desc: "During development it's normal to make messy `'wip'`, `'fix typo'`, and `'address review'` commits. Before asking teammates to review your PR, interactive rebase lets you replay your branch onto the latest `origin/main` and sculpt clean, logical commits."
+                },
+                steps: [
+                  {
+                    title: "Fetch Latest Upstream Changes & Inspect the Commit Graph",
+                    desc: "Download the latest commits from GitHub without touching your working files, then inspect how your branch diverges from `origin/main`.",
+                    cmd: "git fetch origin && git log --oneline --graph --decorate HEAD origin/main",
+                    cmdDesc: "Safely updates remote-tracking refs ('origin/main') and visualizes branch divergence"
+                  },
+                  {
+                    title: "Squash, Reword & Reorder with `git rebase -i`",
+                    desc: "Launch interactive rebase against `origin/main`. In the editor, keep `pick` on the first commit and mark follow-up micro-commits as `squash` (`s` — combine & edit message), `fixup` (`f` — combine silently), `reword` (`r`), or `drop` (`d`).",
+                    cmd: "git rebase -i origin/main",
+                    cmdDesc: "Opens interactive todo list to clean up commits while rebasing onto latest 'origin/main'"
+                  },
+                  {
+                    title: "Surgical PR Review Fixes with `--fixup` & `--autosquash`",
+                    desc: "When addressing PR review feedback targeting an earlier commit in your PR, tag the fix with `--fixup <sha>` so `rebase -i --autosquash` folds it into the exact target commit automatically.",
+                    cmd: "git commit --fixup <target-commit-sha> && git rebase -i --autosquash origin/main",
+                    cmdDesc: "Creates a targeted fixup commit and automatically slots it beside its parent commit"
+                  },
+                  {
+                    title: "Update Your Open GitHub PR Safely with `--force-with-lease`",
+                    desc: "Because rebasing mints new commit SHAs, a normal `git push` is rejected. Push with `--force-with-lease`—unlike `--force`, it verifies nobody else pushed new commits to your PR branch before updating GitHub.",
+                    cmd: "git push --force-with-lease",
+                    cmdDesc: "Updates your remote PR branch safely; aborts if remote has unseen teammate commits"
+                  }
+                ],
+                warning: {
+                  title: "The Golden Rule of Rebasing",
+                  desc: "**Never rebase `main` or shared branches** that other engineers have pulled. Only rebase your own unmerged feature/PR branches; rewriting shared history duplicates commits and breaks teammates' checkouts."
+                }
+              },
+              {
+                id: "gh-adv-conflicts",
+                icon: "⚔️",
+                label: "2. PR Conflicts & Forks",
+                banner: {
+                  type: "blue",
+                  icon: "🔍",
+                  title: "3-Way Merge Conflicts (`zdiff3`) & Fork/Upstream Workflows",
+                  desc: "Conflicts happen naturally when two PRs edit the same lines. Enabling `zdiff3` shows the original common ancestor alongside both changes, removing guesswork."
+                },
+                steps: [
+                  {
+                    title: "Enable `zdiff3` Conflict Style & `rerere` Memory",
+                    desc: "Configure Git once globally to include the `||||||| merged common ancestors` block inside conflicts (so you can compare what *both* sides changed relative to the base) and remember resolved hunks with `rerere`.",
+                    cmd: "git config --global merge.conflictStyle zdiff3 && git config --global rerere.enabled true",
+                    cmdDesc: "Upgrades conflict markers to 3-way zdiff3 format and caches conflict resolutions"
+                  },
+                  {
+                    title: "Rebase a Conflicting PR Branch onto `origin/main`",
+                    desc: "When GitHub flags **This branch has conflicts**, fetch and rebase locally. Open conflicted files, reconcile `<<<<<<< HEAD` (`origin/main`), `||||||| base`, and `>>>>>>> commit` (your PR), **run your test suite**, then stage and continue.",
+                    cmd: "git fetch origin && git rebase origin/main\n# After resolving markers & running tests:\ngit add <resolved-file> && git rebase --continue && git push --force-with-lease",
+                    cmdDesc: "Replays your PR atop latest 'main', resolves conflicts step-by-step, and updates the PR"
+                  },
+                  {
+                    title: "Collaborate Across Open-Source or Cross-Team Forks (`upstream`)",
+                    desc: "When contributing to a repo you don't have write access to, fork it on GitHub (`origin` = your fork, `upstream` = original repo). Sync your fork with `upstream/main` before starting new PR branches.",
+                    cmd: "gh repo fork <org>/<repo> --clone &&\ngit fetch upstream && git switch main && git rebase upstream/main && git push origin main",
+                    cmdDesc: "Forks & clones with 'upstream' configured, then fast-forwards your fork's 'main'"
+                  }
+                ]
+              },
+              {
+                id: "gh-adv-recovery",
+                icon: "🛟",
+                label: "3. Revert, Reflog, Bisect & Worktrees",
+                banner: {
+                  type: "info",
+                  icon: "🧭",
+                  title: "Incident Response, Regression Hunting & Parallel Checkouts",
+                  desc: "Whether a broken PR just merged to `main`, an interactive rebase went sideways, or you need to review an urgent PR mid-feature, these commands keep you in total control."
+                },
+                steps: [
+                  {
+                    title: "Undo a Merged PR on Protected `main` with `git revert`",
+                    desc: "Never force-push `main` to undo a bad deployment. Create a hotfix branch and run `git revert` to generate a clean inverse commit that safely backs out the faulty change via a new PR.",
+                    cmd: "git switch -c hotfix/revert-broken-auth main &&\ngit revert <bad-commit-sha> --no-edit && gh pr create --fill",
+                    cmdDesc: "Creates an auditable inverse commit on a hotfix branch without rewriting shared 'main' history"
+                  },
+                  {
+                    title: "Rescue 'Lost' Commits with `git reflog`",
+                    desc: "Accidentally ran `git reset --hard` or botched a rebase? `git reflog` logs every local `HEAD` transition for 90 days. Find the SHA from right before the mistake and reset to it.",
+                    cmd: "git reflog -n 10\n# Restore branch pointer to the pre-reset state:\ngit reset --hard HEAD@{1}",
+                    cmdDesc: "Lists recent HEAD positions and restores your branch to the exact commit before a mistake"
+                  },
+                  {
+                    title: "Pinpoint Regressions in O(log N) Steps with `git bisect`",
+                    desc: "When a bug appears and you don't know which of the last 200 commits caused it, `git bisect` binary-searches history—either interactively (`good`/`bad`) or fully automated with a test command.",
+                    cmd: "git bisect start HEAD <known-good-sha> && git bisect run npm test && git bisect reset",
+                    cmdDesc: "Automatically runs your test suite across midpoints to isolate the exact breaking commit"
+                  },
+                  {
+                    title: "Review PRs Without Stashing via `git worktree` & `gh pr checkout`",
+                    desc: "Instead of constantly stashing uncommitted work and restarting dev servers to review a teammate's PR, mount a second working directory backed by the same `.git` repository.",
+                    cmd: "git worktree add ../review-pr feat/teammate-branch\n# When finished reviewing:\ngit worktree remove ../review-pr",
+                    cmdDesc: "Checks out a second branch in a parallel folder so your main workspace stays untouched"
+                  }
+                ]
+              }
+            ]
+          },
+          keyConcepts: [
+            {
+              name: "Git's Content-Addressable DAG & Refs",
+              desc: "Immutable blobs, trees, commits, and annotated tags hashed by SHA; lightweight branch pointers (`refs/heads/*`), remote-tracking refs (`refs/remotes/origin/*`), and attached vs detached `HEAD`."
+            },
+            {
+              name: "Merge Strategies: Merge vs Squash vs Rebase",
+              desc: "Merge commits (`--no-ff`) preserve branch topology; **Squash & Merge** condenses a PR into one atomic commit on `main`; **Rebase & Merge** keeps a strictly linear, bisectable commit graph."
+            },
+            {
+              name: "Interactive Rebase, Autosquash & --force-with-lease",
+              desc: "Sculpting clean commit stories with `git rebase -i`, folding review tweaks automatically with `commit --fixup` + `--autosquash`, and guarding remote PR branches with `--force-with-lease`."
+            },
+            {
+              name: "3-Way Merge Mechanics, zdiff3 & rerere",
+              desc: "Git computes a Merge Base (common ancestor) between branches. `zdiff3` displays `HEAD`, `base`, and `incoming` blocks together, while `git rerere` replays recorded conflict resolutions automatically."
+            },
+            {
+              name: "Undoing Changes: reset vs revert vs reflog",
+              desc: "`git reset` (`--soft`, `--mixed`, `--hard`) moves private branch pointers; `git revert` safely rolls back public commits on `main` via a new inverse commit; `git reflog` rescues unreachable commits."
+            },
+            {
+              name: "Team Scale: Forks, CODEOWNERS, Worktrees & Bisect",
+              desc: "Managing `origin` + `upstream` on forks, automating review routing via `.github/CODEOWNERS` and PR templates, partial hunks with `git add -p`, parallel directories with `git worktree`, and `git bisect`."
+            }
+          ],
+          commands: [
+            { cmd: "git log --oneline --graph --decorate --all", desc: "Visualize the complete local and remote ('origin/*') commit DAG" },
+            { cmd: "git config --global merge.conflictStyle zdiff3 && git config --global rerere.enabled true", desc: "Enable 3-way base context inside conflict markers and reuse recorded resolutions" },
+            { cmd: "git fetch origin && git rebase -i origin/main", desc: "Fetch latest GitHub 'main' and interactively squash/reword/drop feature commits" },
+            { cmd: "git commit --fixup <commit-sha> && git rebase -i --autosquash origin/main", desc: "Fold a PR review fix directly into an earlier commit automatically" },
+            { cmd: "git push --force-with-lease", desc: "Safely force-push a rebased PR branch (aborts if remote received new commits)" },
+            { cmd: "git add -p && git stash push -u -m \"wip: partial refactor\"", desc: "Stage individual diff hunks interactively and stash remaining untracked/modified work" },
+            { cmd: "git revert -m 1 <merge-commit-sha>", desc: "Safely create a forward commit undoing a merged PR on 'main'" },
+            { cmd: "git reflog && git reset --hard HEAD@{1}", desc: "Inspect local HEAD history and recover commits after an accidental reset or rebase" },
+            { cmd: "git bisect start HEAD <good-sha> && git bisect run npm test", desc: "Binary-search commit history automatically to find the exact commit that broke tests" },
+            { cmd: "git worktree add ../pr-review feat/teammate-branch", desc: "Check out another branch in a sibling folder without disturbing current uncommitted files" },
+            { cmd: "gh pr checkout <pr-number> && gh pr diff", desc: "Check out any GitHub Pull Request locally by number and inspect its diff" }
+          ],
+          labs: [
+            {
+              title: "Lab 2.3: Clean PR Hygiene with Interactive Rebase & --force-with-lease",
+              goal: "Transform a noisy 5-commit work-in-progress branch into clean, atomic commits on an open GitHub Pull Request without risking teammates' work.",
+              steps: [
+                "In `mentorship-sandbox`, create branch `feat/api-routes` (`git switch -c feat/api-routes`), make 5 granular commits including `'wip'`, `'typo'`, and `'forgot file'`, then push and open a Draft PR on GitHub.",
+                "Run `git fetch origin && git rebase -i origin/main` to squash, fixup, and reword the 5 commits into 2 clean, logical Conventional Commits.",
+                "Push the rewritten history with `git push --force-with-lease` and refresh your GitHub PR page to verify the clean 2-commit timeline.",
+                "Simulate a review comment tweak using `git commit --fixup <first-commit-sha>`, run `git rebase -i --autosquash origin/main`, and push again with `--force-with-lease`.",
+                "Mark the PR **Ready for review**, merge it into `main`, and sync locally with `git switch main && git pull --prune`."
+              ]
+            },
+            {
+              title: "Lab 2.4: Resolving Concurrent GitHub PR Conflicts with zdiff3",
+              goal: "Simulate two overlapping Pull Requests editing the same lines, inspect 3-way ancestor markers with `zdiff3`, and resolve the conflict cleanly.",
+              steps: [
+                "Enable 3-way conflict style globally: `git config --global merge.conflictStyle zdiff3`.",
+                "Create two branches off `main` (`feat/config-timeout` and `feat/config-retries`) that both modify the same configuration block in `README.md`.",
+                "Push both branches, open two PRs on GitHub, and merge `feat/config-timeout` first—confirm the second PR now reports a merge conflict.",
+                "Switch to `feat/config-retries` locally, run `git fetch origin && git rebase origin/main`, inspect the `<<<<<<<` (main), `|||||||` (original base), and `>>>>>>>` (your branch) sections, and combine both settings cleanly.",
+                "Stage the resolved file (`git add README.md`), run `git rebase --continue`, push with `git push --force-with-lease`, and verify GitHub marks the PR mergeable."
+              ]
+            },
+            {
+              title: "Lab 2.5: Disaster Recovery (reflog), Safe Production Revert & Bisect",
+              goal: "Practice high-pressure recovery drills: rescuing wiped commits via `reflog`, reverting a bad merge on protected `main`, and hunting a bug with `bisect`.",
+              steps: [
+                "On a feature branch with 3 commits, simulate disaster with `git reset --hard HEAD~2`, inspect `git reflog`, and restore the lost commits via `git reset --hard HEAD@{1}`.",
+                "Merge a PR into `main` that intentionally introduces a broken script exit code (`exit 1`), then roll it back safely via a hotfix branch using `git revert <commit-sha>` and a revert PR.",
+                "Create a branch with 8 sequential commits where commit #5 subtly breaks a test script (`test.sh`), then run `git bisect start HEAD main && git bisect run sh test.sh` to watch Git pinpoint commit #5 automatically.",
+                "Run `git bisect reset` to return cleanly to your branch tip."
+              ]
+            }
+          ],
+          pitfalls: [
+            "Rebasing `main` or shared branches that teammates have already pulled, rewriting shared commit SHAs and causing cascading merge chaos.",
+            "Running `git push --force` (`-f`) instead of `git push --force-with-lease`, silently overwriting commits a teammate or CI bot pushed to your PR branch.",
+            "Resolving conflict markers in an editor and immediately running `git rebase --continue` without compiling or running tests at that commit step.",
+            "Trying to erase a broken merge on `main` with `git reset --hard` + force-push instead of opening a safe, auditable `git revert` Pull Request."
+          ],
+          checkpoint: [
+            "I can explain Git's DAG object model (blobs, trees, commits) and what branches, `HEAD`, and `origin/main` point to.",
+            "I know when to merge vs squash vs rebase, follow the Golden Rule of Rebasing, and clean PRs with `git rebase -i` and `--force-with-lease`.",
+            "I can resolve 3-way merge conflicts using `zdiff3` ancestor markers and verify tests before completing a rebase.",
+            "I know the exact difference between `git reset` (`--soft`/`--mixed`/`--hard`) and `git revert`, and use `revert` for rolling back changes on `main`.",
+            "I can rescue lost commits with `git reflog`, binary-search regressions with `git bisect`, and check out parallel branches with `git worktree` or `gh pr checkout`."
           ]
         }
       ]
@@ -857,10 +1214,10 @@ const CURRICULUM_DATA = {
     {
       week: "Week 2",
       phase: "Phase 1",
-      title: "Git DAG Internals, Interactive Rebase & Conflict Resolution",
-      focus: "Git object graph, interactive rebase (`git rebase -i`), resolving merge conflicts, and commit recovery with `git reflog`.",
-      deliverable: "Simulate a messy multi-branch conflict, resolve it cleanly, and squash 5 messy commits into 1 atomic conventional PR.",
-      mentor1on1: "Live PR review and code rebasing simulation together."
+      title: "Git & GitHub: From Basics to Advanced Workflows",
+      focus: "**Basics:** GitHub account & 2FA, `gh` CLI auth, `.gitignore`, repo creation, branches & Pull Requests. **Advanced:** Commit DAG, interactive rebase (`git rebase -i`), `zdiff3` conflict resolution, `revert` & `reflog`.",
+      deliverable: "Publish a protected GitHub repo & merge your first PR (Basics), then squash a multi-commit PR with `rebase -i` and resolve a concurrent PR conflict (Advanced).",
+      mentor1on1: "Part 1: Audit GitHub account security & repo setup. Part 2: Live PR review, interactive rebase, and conflict resolution drill."
     },
     {
       week: "Week 3",

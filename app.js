@@ -144,7 +144,15 @@
         const inSummary = mod.summary.toLowerCase().includes(query);
         const inConcepts = mod.keyConcepts.some(c => c.name.toLowerCase().includes(query) || c.desc.toLowerCase().includes(query));
         const inCmds = mod.commands.some(c => c.cmd.toLowerCase().includes(query) || c.desc.toLowerCase().includes(query));
-        return inTitle || inSummary || inConcepts || inCmds;
+        const inGuides = mod.guides && mod.guides.tabs && mod.guides.tabs.some(tab =>
+          tab.label.toLowerCase().includes(query) ||
+          tab.steps.some(s =>
+            s.title.toLowerCase().includes(query) ||
+            s.desc.toLowerCase().includes(query) ||
+            (s.cmd && s.cmd.toLowerCase().includes(query))
+          )
+        );
+        return inTitle || inSummary || inConcepts || inCmds || inGuides;
       });
 
       if (matchingModules.length === 0) return;
@@ -607,17 +615,18 @@
         <div class="gap-column">
           <ul class="gap-list">
             <li><strong>1. Linux &amp; Process Lifecycle:</strong> Background jobs (&amp;), streams/redirection (&gt; 2&gt;&amp;1), lsof/ps inspection, live log follow (tail -f), signals (SIGTERM/KILL).</li>
-            <li><strong>2. Git &amp; Version Control:</strong> DAG mental model, interactive rebase, conflict resolution, bisect, reflog.</li>
-            <li><strong>3. PKI &amp; SSH Key Mastery:</strong> Asymmetric crypto, Ed25519, strict permissions (600/700), ssh-agent, ~/.ssh/config, tunnels, Certificate Authorities.</li>
-            <li><strong>4. Computer Networking:</strong> TCP/IP vs UDP, DNS resolution, HTTP/1.1-2-3, TLS handshake, CORS, WebSockets.</li>
-            <li><strong>5. Web Architecture &amp; Browsers:</strong> Critical rendering path (DOM/CSSOM), SSR vs CSR, Session cookies vs JWTs, OAuth2.</li>
-            <li><strong>6. Databases &amp; Query Optimization:</strong> Normalization, B-Tree indexes, EXPLAIN ANALYZE, N+1 query problem, migrations.</li>
-            <li><strong>7. Application Security (OWASP):</strong> SQLi, XSS, CSRF, SSRF, password hashing (Argon2), secure cookie flags.</li>
-            <li><strong>8. Docker &amp; Containers:</strong> Namespaces/cgroups, multi-stage Dockerfiles, volumes, bridge networks, Compose.</li>
-            <li><strong>9. CI/CD &amp; Automation:</strong> GitHub Actions, quality gates (lint/type/test), secrets management, deployment strategies.</li>
-            <li><strong>10. Testing &amp; Code Quality:</strong> The Test Pyramid, integration tests with real databases, deterministic testing.</li>
-            <li><strong>11. System Design &amp; Scalability:</strong> Horizontal scaling, load balancers, Cache-Aside with Redis, background worker queues.</li>
-            <li><strong>12. AI Tools for Dev:</strong> Prompt engineering for code, context management, test generation, verification against hallucinations.</li>
+            <li><strong>2. Git &amp; GitHub Basics:</strong> GitHub account &amp; 2FA setup, gh CLI auth, initializing &amp; cloning repos (.gitignore/remotes), feature branches, Pull Requests, branch protection.</li>
+            <li><strong>3. Git &amp; GitHub Advanced:</strong> Commit DAG internals, merge vs rebase, interactive rebase (rebase -i &amp; --force-with-lease), zdiff3 conflict resolution, forks, bisect, worktree, reflog.</li>
+            <li><strong>4. PKI &amp; SSH Key Mastery:</strong> Asymmetric crypto, Ed25519, strict permissions (600/700), ssh-agent, ~/.ssh/config, tunnels, Certificate Authorities.</li>
+            <li><strong>5. Computer Networking:</strong> TCP/IP vs UDP, DNS resolution, HTTP/1.1-2-3, TLS handshake, CORS, WebSockets.</li>
+            <li><strong>6. Web Architecture &amp; Browsers:</strong> Critical rendering path (DOM/CSSOM), SSR vs CSR, Session cookies vs JWTs, OAuth2.</li>
+            <li><strong>7. Databases &amp; Query Optimization:</strong> Normalization, B-Tree indexes, EXPLAIN ANALYZE, N+1 query problem, migrations.</li>
+            <li><strong>8. Application Security (OWASP):</strong> SQLi, XSS, CSRF, SSRF, password hashing (Argon2), secure cookie flags.</li>
+            <li><strong>9. Docker &amp; Containers:</strong> Namespaces/cgroups, multi-stage Dockerfiles, volumes, bridge networks, Compose.</li>
+            <li><strong>10. CI/CD &amp; Automation:</strong> GitHub Actions, quality gates (lint/type/test), secrets management, deployment strategies.</li>
+            <li><strong>11. Testing &amp; Code Quality:</strong> The Test Pyramid, integration tests with real databases, deterministic testing.</li>
+            <li><strong>12. System Design &amp; Scalability:</strong> Horizontal scaling, load balancers, Cache-Aside with Redis, background worker queues.</li>
+            <li><strong>13. AI Tools for Dev:</strong> Prompt engineering for code, context management, test generation, verification against hallucinations.</li>
           </ul>
         </div>
       </section>
@@ -642,14 +651,14 @@
                   <div style="font-size: 0.68rem; color: var(--text-muted); margin-top: 2px;">${w.phase}</div>
                 </td>
                 <td>
-                  <div class="plan-title-col">${w.title}</div>
-                  <div class="plan-focus-text">${w.focus}</div>
+                  <div class="plan-title-col">${escapeHtml(w.title)}</div>
+                  <div class="plan-focus-text">${formatInlineCode(w.focus)}</div>
                 </td>
                 <td>
-                  <div class="plan-deliverable">${w.deliverable}</div>
+                  <div class="plan-deliverable">${formatInlineCode(w.deliverable)}</div>
                 </td>
                 <td>
-                  <div style="font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4;">${w.mentor1on1}</div>
+                  <div style="font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4;">${formatInlineCode(w.mentor1on1)}</div>
                 </td>
               </tr>
             `).join('')}
@@ -713,33 +722,45 @@
       </section>
     `;
 
-    // Hook up OS Setup tabs
-    document.querySelectorAll('.os-tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const tabTarget = btn.getAttribute('data-tab');
-        document.querySelectorAll('.os-tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.os-tab-pane').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        const activePane = document.getElementById(tabTarget);
-        if (activePane) activePane.classList.add('active');
+    // Hook up OS Setup tabs & Copy buttons in Overview
+    hookUpGuideTabs(contentContainer);
+    hookUpCopyButtons(contentContainer);
+  }
+
+  // Hook up tabbed guide containers
+  function hookUpGuideTabs(container = document) {
+    container.querySelectorAll('.os-guide-container').forEach(guide => {
+      const buttons = guide.querySelectorAll('.os-tab-btn');
+      const panes = guide.querySelectorAll('.os-tab-pane');
+      buttons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tabTarget = btn.getAttribute('data-tab');
+          buttons.forEach(b => b.classList.remove('active'));
+          panes.forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          const activePane = document.getElementById(tabTarget);
+          if (activePane) activePane.classList.add('active');
+        });
       });
     });
-
-    // Hook up Copy buttons in Overview
-    hookUpCopyButtons(contentContainer);
   }
 
   // Render Topic View
   function renderTopic(mod) {
     const isCompleted = !!state.completedTopics[mod.id];
     const isMissing = mod.category.includes('Missing');
+    const badgeStyle = mod.badge === 'Basic'
+      ? 'background: var(--accent-emerald-bg); color: var(--accent-emerald); border: 1px solid rgba(16, 185, 129, 0.3);'
+      : (mod.badge === 'Advanced'
+        ? 'background: rgba(6, 182, 212, 0.12); color: var(--accent-cyan); border: 1px solid rgba(6, 182, 212, 0.3);'
+        : 'background: var(--bg-tertiary); color: var(--text-secondary);');
 
     contentContainer.innerHTML = `
       <div class="topic-header-view">
         <div class="topic-meta-row">
           <span class="tag tag-phase">${mod.phaseName.split(':')[0]} (${mod.phaseDuration})</span>
           <span class="tag ${isMissing ? 'tag-missing' : 'tag-requested'}">${mod.category}</span>
-          <span class="tag" style="background: var(--bg-tertiary); color: var(--text-secondary);">${mod.badge}</span>
+          <span class="tag" style="${badgeStyle}">${mod.badge}</span>
         </div>
         <div class="topic-title-row">
           <h1 class="topic-main-title">
@@ -752,14 +773,14 @@
             </button>
           </div>
         </div>
-        <p class="topic-summary">${mod.summary}</p>
+        <p class="topic-summary">${formatInlineCode(mod.summary)}</p>
       </div>
 
       <!-- Why it matters -->
       <section class="topic-section">
         <div class="section-label">💡 Why It Matters in Real Engineering</div>
         <div class="callout-box">
-          ${mod.whyItMatters}
+          ${formatInlineCode(mod.whyItMatters)}
         </div>
       </section>
 
@@ -767,9 +788,89 @@
       <section class="topic-section">
         <div class="section-label">🧠 The Mental Model</div>
         <div class="callout-box mental-model">
-          ${mod.mentalModel}
+          ${formatInlineCode(mod.mentalModel)}
         </div>
       </section>
+
+      ${mod.guides ? `
+      <!-- Practical Step-by-Step Guide -->
+      <section class="topic-section">
+        <div class="section-label">${escapeHtml(mod.guides.sectionLabel)}</div>
+        <div class="os-guide-container">
+          <div class="os-guide-header">
+            <h3><span>${mod.guides.icon || '🚀'}</span> ${escapeHtml(mod.guides.title)}</h3>
+            <p>${formatInlineCode(mod.guides.subtitle)}</p>
+          </div>
+
+          <div class="os-tabs-nav" role="tablist">
+            ${mod.guides.tabs.map((tab, tIdx) => `
+              <button class="os-tab-btn ${tIdx === 0 ? 'active' : ''}" data-tab="${tab.id}" role="tab">
+                <span>${tab.icon}</span> ${escapeHtml(tab.label)}
+              </button>
+            `).join('')}
+          </div>
+
+          ${mod.guides.tabs.map((tab, tIdx) => {
+            const bannerStyle = tab.banner && tab.banner.type === 'blue'
+              ? 'background: rgba(59, 130, 246, 0.08); border-color: rgba(59, 130, 246, 0.3);'
+              : (tab.banner && tab.banner.type === 'info'
+                ? 'background: rgba(139, 92, 246, 0.08); border-color: rgba(139, 92, 246, 0.3);'
+                : '');
+            const bannerTitleStyle = tab.banner && tab.banner.type === 'blue'
+              ? 'color: var(--accent-blue);'
+              : (tab.banner && tab.banner.type === 'info'
+                ? 'color: var(--accent-purple);'
+                : '');
+            return `
+              <div class="os-tab-pane ${tIdx === 0 ? 'active' : ''}" id="${tab.id}">
+                ${tab.banner ? `
+                  <div class="rec-banner" style="${bannerStyle}">
+                    <div class="rec-banner-title" style="${bannerTitleStyle}">
+                      <span>${tab.banner.icon || '💡'}</span> ${escapeHtml(tab.banner.title)}
+                    </div>
+                    <div class="rec-banner-desc">
+                      ${formatInlineCode(tab.banner.desc)}
+                    </div>
+                  </div>
+                ` : ''}
+
+                <div class="os-steps-list">
+                  ${tab.steps.map((step, sIdx) => `
+                    <div class="os-step">
+                      <div class="os-step-num">${sIdx + 1}</div>
+                      <div class="os-step-body">
+                        <div class="os-step-title">${formatInlineCode(step.title)}</div>
+                        <div class="os-step-desc">${formatInlineCode(step.desc)}</div>
+                        ${step.cmd ? `
+                          <div class="code-block">
+                            <div class="code-content">
+                              <code class="code-cmd">${escapeHtml(step.cmd)}</code>
+                              ${step.cmdDesc ? `<span class="code-desc">${escapeHtml(step.cmdDesc)}</span>` : ''}
+                            </div>
+                            <button class="copy-btn" data-clipboard="${escapeHtml(step.cmd)}">Copy</button>
+                          </div>
+                        ` : ''}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+
+                ${tab.warning ? `
+                  <div class="warning-banner">
+                    <div class="warning-banner-title">
+                      <span>⚠️</span> ${escapeHtml(tab.warning.title)}
+                    </div>
+                    <div class="warning-banner-desc">
+                      ${formatInlineCode(tab.warning.desc)}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </section>
+      ` : ''}
 
       <!-- Key Concepts -->
       <section class="topic-section">
@@ -777,8 +878,8 @@
         <div class="concepts-grid">
           ${mod.keyConcepts.map(c => `
             <div class="concept-card">
-              <h4>${c.name}</h4>
-              <p>${c.desc}</p>
+              <h4>${escapeHtml(c.name)}</h4>
+              <p>${formatInlineCode(c.desc)}</p>
             </div>
           `).join('')}
         </div>
@@ -792,7 +893,7 @@
             <div class="code-block">
               <div class="code-content">
                 <code class="code-cmd">${escapeHtml(cmd.cmd)}</code>
-                <span class="code-desc">${cmd.desc}</span>
+                <span class="code-desc">${escapeHtml(cmd.desc)}</span>
               </div>
               <button class="copy-btn" data-clipboard="${escapeHtml(cmd.cmd)}">Copy</button>
             </div>
@@ -806,7 +907,7 @@
         <div class="labs-container">
           ${mod.labs.map(lab => `
             <div class="lab-card">
-              <h4 class="lab-title">${lab.title}</h4>
+              <h4 class="lab-title">${escapeHtml(lab.title)}</h4>
               <div class="lab-goal"><strong>Goal:</strong> ${formatInlineCode(lab.goal)}</div>
               ${lab.steps ? `
                 <div class="lab-task">
@@ -826,7 +927,7 @@
         <div class="section-label">⚠️ Common Junior Engineer Pitfalls to Avoid</div>
         <div class="pitfalls-card">
           <ul class="pitfalls-list">
-            ${mod.pitfalls.map(p => `<li>${p}</li>`).join('')}
+            ${mod.pitfalls.map(p => `<li><span>${formatInlineCode(p)}</span></li>`).join('')}
           </ul>
         </div>
       </section>
@@ -845,7 +946,7 @@
               return `
                 <li class="checkpoint-item ${isChecked ? 'checked' : ''}" data-key="${checkKey}">
                   <input type="checkbox" id="${checkKey}" ${isChecked ? 'checked' : ''} />
-                  <label for="${checkKey}"><span>${item}</span></label>
+                  <label for="${checkKey}"><span>${formatInlineCode(item)}</span></label>
                 </li>
               `;
             }).join('')}
@@ -880,7 +981,8 @@
       });
     });
 
-    // Hook up Copy buttons
+    // Hook up Guide tabs & Copy buttons
+    hookUpGuideTabs(contentContainer);
     hookUpCopyButtons(contentContainer);
   }
 
@@ -895,11 +997,21 @@
       .replace(/'/g, '&#039;');
   }
 
-  // Format inline code snippets wrapped in backticks
+  // Format inline code snippets (`...`) and basic emphasis (**bold**, *italic*)
   function formatInlineCode(str) {
     if (!str) return '';
     const escaped = escapeHtml(str);
-    return escaped.replace(/`([^`]+)`/g, '<code>$1</code>');
+    return escaped
+      .split(/(`[^`]+`)/g)
+      .map(part => {
+        if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
+          return `<code>${part.slice(1, -1)}</code>`;
+        }
+        return part
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      })
+      .join('');
   }
 
   // Theme Handling
@@ -1021,7 +1133,8 @@
     loadState();
     initTheme();
 
-    const hash = window.location.hash.replace('#', '');
+    const rawHash = window.location.hash.replace('#', '');
+    const hash = rawHash === 'git' ? 'git-basics' : rawHash;
     if (hash && (overviewAnchors.includes(hash) || allModules.some(m => m.id === hash))) {
       state.activeView = overviewAnchors.includes(hash) ? 'overview' : hash;
     } else {
@@ -1041,7 +1154,8 @@
 
   // Listen to hash change for browser back/forward buttons
   window.addEventListener('hashchange', () => {
-    const hash = window.location.hash.replace('#', '');
+    const rawHash = window.location.hash.replace('#', '');
+    const hash = rawHash === 'git' ? 'git-basics' : rawHash;
     if (hash && (overviewAnchors.includes(hash) || allModules.some(m => m.id === hash))) {
       const targetView = overviewAnchors.includes(hash) ? 'overview' : hash;
       if (targetView !== state.activeView) {
