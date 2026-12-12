@@ -147,7 +147,7 @@ echo "OS: $(uname -s) | Shell: $SHELL | Git: $(git --version | awk '{print $3}')
 2. **Git & GitHub Basics:** GitHub account & 2FA setup, `gh` CLI auth, initializing & cloning repositories (`.gitignore`, `README`, remotes), feature branches, Pull Requests, and branch protection.
 3. **Git & GitHub Advanced:** Commit DAG internals, merge vs rebase, interactive rebasing (`rebase -i` & `--force-with-lease`), `zdiff3` conflict resolution, forks & `upstream`, `git bisect`, `git worktree`, and `reflog` recovery.
 4. **PKI & SSH Key Mastery:** Asymmetric cryptography, Ed25519 vs RSA, strict Unix permissions (600/700), `ssh-agent`, `~/.ssh/config` multiplexing, SSH port forwarding tunnels, and Certificate Authorities.
-5. **Computer Networking:** OSI/TCP-IP, DNS resolution, HTTP/1.1 vs HTTP/2/3, TLS handshake, CORS, REST, WebSockets, gRPC.
+5. **Computer Networking:** TCP/IP & UDP, DNS resolution, HTTP/1.1 vs HTTP/2/3, TLS handshake, CORS, REST/SSE/WebSockets, API data fetching, and IdP authentication with OIDC.
 6. **Web Architecture & Security:** Critical rendering path (DOM/CSSOM), SSR vs CSR, Session cookies vs JWTs, OAuth2/OIDC.
 7. **Databases & Data Modeling:** Relational schema design, indexes (B-Tree), `EXPLAIN ANALYZE`, transactions & ACID, N+1 query problem, migrations.
 8. **Application Security (OWASP Top 10):** SQL injection, XSS, CSRF, SSRF, password hashing (Argon2), secure cookie flags.

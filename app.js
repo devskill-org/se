@@ -885,6 +885,46 @@
         </div>
       </section>
 
+      ${mod.diagrams ? `
+      <!-- Visual Architecture & Protocol Diagrams -->
+      <section class="topic-section">
+        <div class="section-label">${escapeHtml(mod.diagrams.sectionLabel || '📊 Visual Diagrams: How Core Concepts Work')}</div>
+        <div class="os-guide-container">
+          <div class="os-guide-header">
+            <h3><span>${mod.diagrams.icon || '📊'}</span> ${escapeHtml(mod.diagrams.title)}</h3>
+            <p>${formatInlineCode(mod.diagrams.subtitle)}</p>
+          </div>
+
+          <div class="os-tabs-nav diagram-tabs-nav" role="tablist">
+            ${mod.diagrams.items.map((diag, dIdx) => `
+              <button class="os-tab-btn ${dIdx === 0 ? 'active' : ''}" data-tab="${diag.id}" role="tab">
+                <span>${diag.icon || '🔹'}</span> ${escapeHtml(diag.label)}
+              </button>
+            `).join('')}
+          </div>
+
+          ${mod.diagrams.items.map((diag, dIdx) => `
+            <div class="os-tab-pane ${dIdx === 0 ? 'active' : ''}" id="${diag.id}">
+              <div class="diagram-card">
+                <div class="diagram-header">
+                  <h4>${escapeHtml(diag.title)}</h4>
+                  <p>${formatInlineCode(diag.subtitle)}</p>
+                </div>
+                <div class="diagram-svg-wrap">
+                  ${diag.svg}
+                </div>
+                ${diag.caption ? `
+                  <div class="diagram-caption">
+                    ${formatInlineCode(diag.caption)}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+      ` : ''}
+
       <!-- Essential Commands & Code -->
       <section class="topic-section">
         <div class="section-label">💻 Essential Commands & Practical Snippets</div>

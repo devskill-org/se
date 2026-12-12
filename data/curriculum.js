@@ -663,62 +663,577 @@ const CURRICULUM_DATA = {
           category: "Requested Core",
           badge: "Fundamental",
           icon: "🌐",
-          summary: "TCP/IP vs UDP, DNS resolution, HTTP/1.1 vs HTTP/2 vs HTTP/3, TLS/SSL handshake, REST, WebSockets, gRPC, and CORS.",
-          whyItMatters: "Every API call, database query, cache lookup, and asset download travels over a network. Without networking foundations, latency issues, security flaws (CORS/TLS), and architectural disconnects are impossible to diagnose.",
-          mentalModel: "Networking is layered abstraction (OSI / TCP/IP model). Your application builds an HTTP request, the OS wraps it in TCP segments for reliable delivery, IP routes packets between router hops, and TLS negotiates encryption before any plaintext byte is exchanged.",
+          summary: "TCP/IP & UDP basics, DNS resolution, HTTP/1.1–HTTP/3, TLS/HTTPS handshake, CORS, REST & WebSockets, API data fetching, and Identity Provider (IdP) auth with OIDC.",
+          whyItMatters: "Modern web apps constantly talk over the network—fetching JSON from backend APIs, loading third-party assets, and authenticating users through an Identity Provider (IdP) with OIDC. Without networking foundations, CORS failures, expired TLS certificates, slow API calls, and broken OAuth/OIDC redirects feel like black magic.",
+          mentalModel: "Every web integration rides on a layered stack: **DNS** turns a domain (`api.myapp.com` or `auth.idp.com`) into an IP address; **TCP** (or **UDP/QUIC**) opens a reliable transport pipe to a specific port (`443`); **TLS** encrypts that pipe so secrets and tokens stay private; and **HTTP** carries the actual application messages—whether your app is calling `fetch()` for JSON data or redirecting a user through an OIDC login flow.",
+          guides: {
+            sectionLabel: "🚀 Practical Web App Integration Flows Over the Network",
+            icon: "🌐",
+            title: "How Common Web App Integrations Work on the Wire",
+            subtitle: "Trace the exact network steps behind the two integrations every web developer builds: fetching data from an API and signing users in with an Identity Provider (IdP) using OIDC.",
+            tabs: [
+              {
+                id: "net-api-fetch",
+                icon: "📡",
+                label: "1. Fetching Data from an API",
+                banner: {
+                  type: "blue",
+                  icon: "📡",
+                  title: "What Happens When Your Frontend Calls `fetch('https://api.example.com/v1/orders')`",
+                  desc: "A single `fetch()` call triggers DNS lookup, TCP/TLS connection setup (or reuse), browser CORS checks, and an HTTP request/response exchange."
+                },
+                steps: [
+                  {
+                    title: "Resolve the API Domain (`DNS`) & Open an Encrypted Pipe (`TCP + TLS`)",
+                    desc: "The browser checks its cache for `api.example.com`. If missing, a recursive DNS resolver looks up the `A`/`AAAA` IP address. The OS then performs a **TCP 3-way handshake** to port `443`, followed by a **TLS handshake** to verify the server's certificate and agree on encryption keys (reused on future calls via HTTP Keep-Alive / HTTP/2 multiplexing).",
+                    cmd: "curl -s -o /dev/null -w \"DNS: %{time_namelookup}s | TCP: %{time_connect}s | TLS: %{time_appconnect}s | TTFB: %{time_starttransfer}s | HTTP %{http_code}\\n\" https://api.github.com/zen",
+                    cmdDesc: "Measures exact DNS, TCP, TLS, and Time-To-First-Byte timings for a real HTTPS API call"
+                  },
+                  {
+                    title: "Cross-Origin Check: Browser CORS Preflight (`OPTIONS`)",
+                    desc: "If your frontend runs on `https://app.example.com` (or `http://localhost:3000`) and calls `https://api.example.com`, they have different **origins**. When you attach `Content-Type: application/json` or `Authorization: Bearer <token>`, the browser automatically sends an `OPTIONS` preflight request first. The API must reply with matching `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods`, and `Access-Control-Allow-Headers` before the real request is allowed.",
+                    cmd: "curl -i -X OPTIONS \\\n  -H \"Origin: http://localhost:3000\" \\\n  -H \"Access-Control-Request-Method: POST\" \\\n  -H \"Access-Control-Request-Headers: Authorization, Content-Type\" \\\n  https://httpbin.org/anything",
+                    cmdDesc: "Simulates the exact CORS preflight OPTIONS request a browser sends before an authenticated JSON POST"
+                  },
+                  {
+                    title: "Send the HTTP Request (Method + Headers + JSON Body)",
+                    desc: "Once cleared, the client sends the HTTP request: a method (`GET` to read, `POST` to create, `PUT`/`PATCH` to update, `DELETE` to remove), headers (`Accept: application/json`, `Authorization: Bearer <access_token>`), and an optional JSON body.",
+                    cmd: "curl -i -H \"Accept: application/json\" -H \"Authorization: Bearer demo-token\" https://httpbin.org/headers",
+                    cmdDesc: "Sends a REST API request with Accept and Bearer Authorization headers and prints response headers + JSON"
+                  },
+                  {
+                    title: "Handle the HTTP Response Status, Caching & Timeouts",
+                    desc: "Your web app branches on the HTTP status code: `200`/`201` (render JSON data), `304 Not Modified` (use cached payload via `ETag`), `400`/`422` (show validation errors), `401` (refresh token or re-login), `403` (show access-denied UI), `429` (back off and retry), or `5xx` (show friendly fallback). Always configure request timeouts (`AbortController`) so hung sockets don't freeze the UI."
+                  }
+                ]
+              },
+              {
+                id: "net-oidc-idp",
+                icon: "🪪",
+                label: "2. IdP AuthN & AuthZ with OIDC",
+                banner: {
+                  type: "info",
+                  icon: "🔐",
+                  title: "How OpenID Connect (OIDC) Works Over Standard HTTP & HTTPS",
+                  desc: "**OIDC** adds an identity layer on top of **OAuth 2.0**. Instead of your app storing user passwords, it delegates login to a trusted **Identity Provider (IdP)** (like Auth0, Okta, Keycloak, Google, or Cognito) using browser redirects and server-to-server HTTPS calls."
+                },
+                steps: [
+                  {
+                    title: "Discover IdP Endpoints & Public Keys Over HTTPS (`/.well-known/openid-configuration`)",
+                    desc: "Your app fetches the IdP's public JSON discovery document once (and caches it) to learn the `authorization_endpoint`, `token_endpoint`, and `jwks_uri`. The `jwks_uri` returns JSON Web Keys (public keys) used to cryptographically verify JWT signatures locally without calling the IdP on every API request.",
+                    cmd: "curl -s https://accounts.google.com/.well-known/openid-configuration | grep -E '\"(issuer|authorization_endpoint|token_endpoint|jwks_uri)\"'",
+                    cmdDesc: "Inspects Google's live OIDC discovery metadata over HTTPS to see the standard protocol endpoints"
+                  },
+                  {
+                    title: "Front-Channel Browser Redirect (`302 Found`) to `/authorize` with PKCE",
+                    desc: "When the user clicks **Sign In**, your app generates a random `state` (CSRF protection) and a PKCE `code_verifier` + hashed `code_challenge`, then redirects the browser (`HTTP 302`) to the IdP's `/authorize` URL with `response_type=code`, `client_id`, `redirect_uri`, and `scope=openid profile email`. The user authenticates directly with the IdP over HTTPS—your app never sees their password."
+                  },
+                  {
+                    title: "Callback Redirect & Back-Channel Token Exchange (`POST /token`)",
+                    desc: "After login, the IdP sends an `HTTP 302` back to your `redirect_uri` with `?code=<auth_code>&state=<state>`. Your backend (or SPA with PKCE) validates `state`, then makes a direct `HTTPS POST` to the IdP's `token_endpoint` (`Content-Type: application/x-www-form-urlencoded`) sending `code` + `code_verifier` (plus `client_secret` for confidential backends). The IdP returns JSON containing an **ID Token** (Authentication: who the user is) and an **Access Token** (Authorization: what APIs they can call)."
+                  },
+                  {
+                    title: "Call Protected APIs with `Authorization: Bearer` & Enforce `401` vs `403`",
+                    desc: "The web app attaches the Access Token (`Authorization: Bearer <jwt>`) on API requests. The API verifies the JWT signature against the IdP's cached **JWKS** public keys and checks `iss`, `aud`, `exp`, and `scope`/roles. Missing or expired tokens return **`401 Unauthorized`** (re-authenticate); valid tokens lacking permission return **`403 Forbidden`**."
+                  }
+                ],
+                warning: {
+                  title: "Keep Front-Channel & Back-Channel Traffic Strict",
+                  desc: "Never pass tokens in URL query strings (`?access_token=...`) where they leak into browser history, server access logs, and `Referer` headers. Always use **Authorization Code Flow with PKCE**, enforce exact HTTPS `redirect_uri` allowlists on the IdP, and exchange codes over TLS on the back-channel."
+                }
+              }
+            ]
+          },
           keyConcepts: [
             {
-              name: "The Networking Stack (TCP/IP)",
-              desc: "IP (addressing & routing), TCP (reliable, ordered, 3-way handshake SYN/SYN-ACK/ACK, flow control), UDP (fast, connectionless, streaming/HTTP3)."
+              name: "The Networking Stack (TCP/IP & UDP)",
+              desc: "**Basic explanation:** Every message on the internet is split into small packets and sent across layered protocols. **IP** acts like the postal address and routing system that gets packets from your laptop to the destination server's IP (`142.250.x.x`). **TCP** sits on top of IP to provide a reliable, ordered stream—like tracked registered mail—using a **3-way handshake** (`SYN` → `SYN-ACK` → `ACK`), port numbers (e.g., `443` for HTTPS), and retransmissions if packets drop. **UDP** skips the handshake and delivery guarantees for raw speed, powering real-time media and **HTTP/3 (QUIC)**."
             },
             {
               name: "DNS (Domain Name System)",
-              desc: "Recursive resolver, root/TLD servers, authoritative nameservers, record types (A, AAAA, CNAME, TXT, MX), and DNS TTL/caching."
+              desc: "**Basic explanation:** Computers connect to IP addresses, not words—so **DNS** acts as the internet's phonebook, translating human-friendly domains like `api.myapp.com` or `auth.idp.com` into IP addresses (`A` for IPv4, `AAAA` for IPv6). When your app makes a request, it asks a **recursive resolver** (often your ISP or `1.1.1.1`/`8.8.8.8`), which walks **Root → TLD (`.com`) → Authoritative Nameservers** and caches the answer according to its **TTL (Time To Live)**. You'll also use `CNAME` aliases (pointing subdomains to CDNs/IdPs) and `TXT` records (proving domain ownership for SSL certs and OIDC custom domains)."
             },
             {
-              name: "HTTP Anatomy & Evolution",
-              desc: "Request/Response anatomy (Method, Path, Headers, Body, Status codes: 2xx, 3xx, 4xx, 5xx). HTTP/1.1 (keep-alive, head-of-line blocking), HTTP/2 (multiplexing streams over single TCP), HTTP/3 (QUIC over UDP)."
+              name: "HTTP Anatomy & Evolution (HTTP/1.1 → HTTP/2 → HTTP/3)",
+              desc: "**Basic explanation:** **HTTP** is the structured request-response language browsers and APIs speak. A client sends a **Method** (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`), a **URL path + query string**, **Headers** (`Content-Type`, `Accept`, `Authorization`), and an optional **Body** (such as JSON). The server replies with a **Status Code** (`2xx` success, `3xx` redirects used in OIDC login, `4xx` client/auth errors like `401`/`403`/`429`, `5xx` server errors), **Headers** (`Cache-Control`, `ETag`, `Set-Cookie`), and a **Body**. **HTTP/1.1** added persistent `Keep-Alive` connections but suffers from head-of-line blocking; **HTTP/2** multiplexes many parallel API calls over a single TCP connection; **HTTP/3** replaces TCP with **QUIC over UDP** for faster mobile handshakes."
             },
             {
-              name: "TLS / HTTPS Handshake",
-              desc: "Symmetric vs Asymmetric encryption, Certificate Authorities (CA), Public Key Infrastructure (PKI), TLS 1.3 handshake (1-RTT)."
+              name: "TLS / HTTPS Handshake & Trust",
+              desc: "**Basic explanation:** Plain HTTP travels in clear text, meaning anyone on the same Wi-Fi or network path can read or alter API payloads and login tokens. **HTTPS** wraps HTTP inside **TLS (Transport Layer Security)**, which does two things before a single HTTP byte is sent: **authentication** (proving the server really is `api.example.com` or `login.idp.com` via a digital **X.509 certificate** signed by a trusted **Certificate Authority (CA)**) and **encryption** (using asymmetric key exchange to agree on a fast symmetric session key). **TLS 1.3** completes this handshake in just 1 round trip (`1-RTT`), and OIDC/OAuth 2.0 strictly mandate HTTPS for all production endpoints."
             },
             {
-              name: "CORS & Browser Security",
-              desc: "Same-Origin Policy (SOP). Cross-Origin Resource Sharing (CORS): preflight `OPTIONS` request, Access-Control-Allow-Origin, credentials header."
+              name: "CORS & Browser Origin Security",
+              desc: "**Basic explanation:** By default, a browser's **Same-Origin Policy (SOP)** prevents JavaScript running on one origin (`https://app.example.com`) from reading responses fetched from a different origin (`https://api.example.com`), protecting users from malicious scripts stealing data across tabs. **CORS (Cross-Origin Resource Sharing)** is the opt-in HTTP header mechanism an API uses to tell the browser which frontend origins are allowed. An **Origin** is the exact tuple of `scheme + host + port` (`http://localhost:3000` ≠ `http://localhost:5000`). Requests carrying JSON (`Content-Type: application/json`) or `Authorization: Bearer` headers trigger an automatic **`OPTIONS` preflight** request checking `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods`, `Access-Control-Allow-Headers`, and `Access-Control-Allow-Credentials`."
             },
             {
-              name: "Protocols: REST vs WebSockets vs gRPC",
-              desc: "REST (stateless, request-response), WebSockets (full-duplex persistent connection for realtime chats/tickers), gRPC (Protobuf, binary, high-performance microservices)."
+              name: "Web Communication Patterns: REST vs SSE vs WebSockets",
+              desc: "**Basic explanation:** Most web app integrations follow a simple **request-response** cycle, while live features need server-pushed updates. **REST over HTTP/JSON** is the universal standard for fetching and mutating API data and for OIDC discovery/token endpoints because it is stateless, cacheable, and easy to inspect. **Server-Sent Events (SSE)** keep a standard HTTP `GET` response open so the server can stream text events one-way to the browser (ideal for live feeds and AI response streaming). **WebSockets** start as an HTTP `Upgrade` request and switch into a persistent, full-duplex (two-way) TCP connection for real-time chat, multiplayer collaboration, and live tickers."
+            },
+            {
+              name: "IdP Authentication & Authorization with OIDC Over HTTP",
+              desc: "**Basic explanation:** Instead of building custom password storage in every app, modern web architectures delegate login to an **Identity Provider (IdP)** using **OpenID Connect (OIDC)**—an identity protocol built cleanly on top of OAuth 2.0 and HTTPS/JSON. **Authentication (AuthN)** proves *who* the user is via a signed **ID Token** (JWT); **Authorization (AuthZ)** controls *what* the user or app may access via an **Access Token** sent in `Authorization: Bearer <token>`. Over the network, OIDC combines **front-channel** browser `302` redirects (`/authorize` with **PKCE**), **back-channel** server-to-server `POST /token` exchanges, and cached **JWKS** public keys fetched from `/.well-known/openid-configuration` so your APIs can verify tokens statelessly."
             }
           ],
+          diagrams: {
+            sectionLabel: "📊 Visual Diagrams: How Core Networking Concepts Work",
+            icon: "📊",
+            title: "Interactive Protocol & Architecture Diagrams",
+            subtitle: "Switch through each visual diagram to see how packets, DNS lookups, TLS/HTTP streams, CORS preflight checks, WebSockets/SSE, and OIDC flows work under the hood.",
+            items: [
+              {
+                id: "diag-tcp-udp",
+                icon: "🧱",
+                label: "1. TCP/IP Stack & Handshake",
+                title: "Layered Networking Stack & TCP 3-Way Handshake vs UDP",
+                subtitle: "How your HTTP request is wrapped in layers and how TCP establishes a reliable connection before any byte of data is sent.",
+                caption: "**Key takeaway:** Every web request travels down the stack on the sender and back up on the receiver. **TCP** pays a 1-round-trip `SYN → SYN-ACK → ACK` setup cost for guaranteed, ordered delivery; **UDP** skips that handshake so **QUIC (HTTP/3)** and **DNS** can exchange packets faster.",
+                svg: `<svg viewBox="0 0 820 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TCP/IP Stack and TCP 3-Way Handshake Diagram">
+  <defs>
+    <marker id="arr-b1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-blue)" />
+    </marker>
+    <marker id="arr-c1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-cyan)" />
+    </marker>
+    <marker id="arr-e1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-emerald)" />
+    </marker>
+  </defs>
+
+  <text x="190" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text-primary)">1. Layered Encapsulation (TCP/IP Model)</text>
+  <rect x="30" y="42" width="320" height="52" rx="8" fill="rgba(59,130,246,0.12)" stroke="var(--accent-blue)" stroke-width="1.5"/>
+  <text x="190" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-blue)">Application Layer</text>
+  <text x="190" y="82" text-anchor="middle" font-size="11" fill="var(--text-secondary)">HTTP/1.1, HTTP/2, HTTP/3, REST, OIDC, WebSockets</text>
+
+  <line x1="190" y1="94" x2="190" y2="112" stroke="var(--accent-blue)" stroke-width="1.5" marker-end="url(#arr-b1)"/>
+
+  <rect x="30" y="114" width="320" height="52" rx="8" fill="rgba(139,92,246,0.12)" stroke="var(--accent-purple)" stroke-width="1.5"/>
+  <text x="190" y="136" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-purple)">Security Layer (TLS 1.3)</text>
+  <text x="190" y="154" text-anchor="middle" font-size="11" fill="var(--text-secondary)">Encrypts payload + verifies X.509 server certificate</text>
+
+  <line x1="190" y1="166" x2="190" y2="184" stroke="var(--accent-cyan)" stroke-width="1.5" marker-end="url(#arr-c1)"/>
+
+  <rect x="30" y="186" width="320" height="52" rx="8" fill="rgba(6,182,212,0.12)" stroke="var(--accent-cyan)" stroke-width="1.5"/>
+  <text x="190" y="208" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-cyan)">Transport Layer (TCP or UDP)</text>
+  <text x="190" y="226" text-anchor="middle" font-size="11" fill="var(--text-secondary)">Ports (:443), reliable ordered TCP or fast UDP</text>
+
+  <line x1="190" y1="238" x2="190" y2="256" stroke="var(--accent-emerald)" stroke-width="1.5" marker-end="url(#arr-e1)"/>
+
+  <rect x="30" y="258" width="320" height="52" rx="8" fill="rgba(16,185,129,0.12)" stroke="var(--accent-emerald)" stroke-width="1.5"/>
+  <text x="190" y="280" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-emerald)">Network Layer (IP)</text>
+  <text x="190" y="298" text-anchor="middle" font-size="11" fill="var(--text-secondary)">Source/Dest IP addresses &amp; routing across hops</text>
+
+  <line x1="382" y1="16" x2="382" y2="324" stroke="var(--border-color)" stroke-dasharray="4 4" stroke-width="1.5"/>
+
+  <text x="600" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text-primary)">2. TCP 3-Way Handshake vs UDP</text>
+  <rect x="425" y="42" width="100" height="30" rx="6" fill="var(--bg-tertiary)" stroke="var(--border-color)"/>
+  <text x="475" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text-primary)">Client</text>
+  <rect x="675" y="42" width="110" height="30" rx="6" fill="var(--bg-tertiary)" stroke="var(--border-color)"/>
+  <text x="730" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text-primary)">Server :443</text>
+
+  <line x1="475" y1="72" x2="475" y2="218" stroke="var(--border-color)" stroke-width="1.5"/>
+  <line x1="730" y1="72" x2="730" y2="218" stroke="var(--border-color)" stroke-width="1.5"/>
+
+  <line x1="478" y1="98" x2="722" y2="112" stroke="var(--accent-blue)" stroke-width="2" marker-end="url(#arr-b1)"/>
+  <text x="600" y="96" text-anchor="middle" font-size="11" font-weight="600" fill="var(--accent-blue)">1. SYN (seq=x) — "Can we talk?"</text>
+
+  <line x1="727" y1="138" x2="483" y2="152" stroke="var(--accent-cyan)" stroke-width="2" marker-end="url(#arr-c1)"/>
+  <text x="600" y="136" text-anchor="middle" font-size="11" font-weight="600" fill="var(--accent-cyan)">2. SYN-ACK (ack=x+1) — "Yes, ready!"</text>
+
+  <line x1="478" y1="178" x2="722" y2="192" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-e1)"/>
+  <text x="600" y="176" text-anchor="middle" font-size="11" font-weight="600" fill="var(--accent-emerald)">3. ACK (ack=y+1) — Connection Open</text>
+
+  <rect x="410" y="232" width="385" height="86" rx="8" fill="var(--bg-primary)" stroke="var(--border-color)"/>
+  <text x="424" y="254" font-size="11.5" font-weight="700" fill="var(--accent-cyan)">TCP:</text>
+  <text x="458" y="254" font-size="11" fill="var(--text-secondary)">Reliable, ordered, retries lost packets (HTTP/1.1, HTTP/2, WS)</text>
+  <text x="424" y="278" font-size="11.5" font-weight="700" fill="var(--accent-amber)">UDP:</text>
+  <text x="458" y="278" font-size="11" fill="var(--text-secondary)">Connectionless, zero handshake delay (DNS, QUIC / HTTP/3)</text>
+  <text x="424" y="302" font-size="10.5" fill="var(--text-muted)">HTTP Keep-Alive reuses an open TCP socket to skip repeating this handshake.</text>
+</svg>`
+              },
+              {
+                id: "diag-dns",
+                icon: "🧭",
+                label: "2. DNS Resolution",
+                title: "How DNS Translates api.myapp.com into an IP Address",
+                subtitle: "Recursive lookup across Root, TLD, and Authoritative nameservers before your browser or backend opens a socket.",
+                caption: "**Key takeaway:** DNS answers are cached using their **TTL** (`Time To Live`). `A` maps to IPv4, `AAAA` maps to IPv6, `CNAME` aliases one domain to another (common for CDNs and IdPs), and `TXT` proves domain ownership.",
+                svg: `<svg viewBox="0 0 820 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DNS Resolution Flow Diagram">
+  <defs>
+    <marker id="arr-b2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-blue)" />
+    </marker>
+    <marker id="arr-e2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-emerald)" />
+    </marker>
+    <marker id="arr-p2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-purple)" />
+    </marker>
+  </defs>
+
+  <rect x="24" y="114" width="146" height="78" rx="8" fill="rgba(59,130,246,0.12)" stroke="var(--accent-blue)" stroke-width="1.5"/>
+  <text x="97" y="140" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-blue)">Browser / App</text>
+  <text x="97" y="158" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">fetch("api.myapp.com")</text>
+  <text x="97" y="176" text-anchor="middle" font-size="10" fill="var(--text-muted)">1. Check OS/Browser cache</text>
+
+  <rect x="242" y="114" width="176" height="78" rx="8" fill="rgba(6,182,212,0.12)" stroke="var(--accent-cyan)" stroke-width="1.5"/>
+  <text x="330" y="140" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-cyan)">Recursive Resolver</text>
+  <text x="330" y="158" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">ISP / 1.1.1.1 / 8.8.8.8</text>
+  <text x="330" y="176" text-anchor="middle" font-size="10" fill="var(--text-muted)">Caches answer for TTL</text>
+
+  <rect x="524" y="24" width="268" height="62" rx="8" fill="var(--bg-tertiary)" stroke="var(--accent-purple)" stroke-width="1.5"/>
+  <text x="658" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-purple)">Root Nameserver (.)</text>
+  <text x="658" y="67" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Replies: "Ask the .com TLD server"</text>
+
+  <rect x="524" y="122" width="268" height="62" rx="8" fill="var(--bg-tertiary)" stroke="var(--accent-amber)" stroke-width="1.5"/>
+  <text x="658" y="146" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-amber)">TLD Nameserver (.com)</text>
+  <text x="658" y="165" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Replies: "Ask myapp.com's NS"</text>
+
+  <rect x="524" y="220" width="268" height="68" rx="8" fill="rgba(16,185,129,0.12)" stroke="var(--accent-emerald)" stroke-width="1.5"/>
+  <text x="658" y="244" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-emerald)">Authoritative NS (myapp.com)</text>
+  <text x="658" y="262" text-anchor="middle" font-size="10.5" fill="var(--text-primary)">A: 203.0.113.42 (TTL 300s)</text>
+  <text x="658" y="278" text-anchor="middle" font-size="10" fill="var(--text-muted)">Holds A, AAAA, CNAME, TXT, MX</text>
+
+  <line x1="170" y1="138" x2="236" y2="138" stroke="var(--accent-blue)" stroke-width="2" marker-end="url(#arr-b2)"/>
+  <text x="203" y="130" text-anchor="middle" font-size="10" font-weight="600" fill="var(--accent-blue)">1. Query</text>
+
+  <line x1="418" y1="126" x2="518" y2="58" stroke="var(--accent-purple)" stroke-width="1.8" marker-end="url(#arr-p2)"/>
+  <text x="454" y="78" text-anchor="middle" font-size="10" font-weight="600" fill="var(--accent-purple)">2. Root</text>
+
+  <line x1="418" y1="152" x2="518" y2="152" stroke="var(--accent-blue)" stroke-width="1.8" marker-end="url(#arr-b2)"/>
+  <text x="468" y="144" text-anchor="middle" font-size="10" font-weight="600" fill="var(--accent-blue)">3. TLD</text>
+
+  <line x1="418" y1="176" x2="518" y2="246" stroke="var(--accent-emerald)" stroke-width="1.8" marker-end="url(#arr-e2)"/>
+  <text x="454" y="226" text-anchor="middle" font-size="10" font-weight="600" fill="var(--accent-emerald)">4. Auth</text>
+
+  <line x1="242" y1="172" x2="176" y2="172" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-e2)"/>
+  <text x="206" y="188" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent-emerald)">5. 203.0.113.42</text>
+
+  <rect x="24" y="232" width="394" height="72" rx="8" fill="var(--bg-primary)" stroke="var(--border-color)"/>
+  <text x="38" y="254" font-size="11" font-weight="700" fill="var(--text-primary)">Common DNS Records for Web Apps:</text>
+  <text x="38" y="274" font-size="10.5" fill="var(--text-secondary)">• A / AAAA: Domain → IPv4 / IPv6   • CNAME: Subdomain alias (auth.app.com → IdP)</text>
+  <text x="38" y="292" font-size="10.5" fill="var(--text-secondary)">• TXT: TLS/IdP domain verification  • TTL: How long resolvers cache the IP</text>
+</svg>`
+              },
+              {
+                id: "diag-http-tls",
+                icon: "🔒",
+                label: "3. TLS 1.3 & HTTP/1-2-3",
+                title: "TLS 1.3 Handshake & Evolution from HTTP/1.1 to HTTP/2 and HTTP/3",
+                subtitle: "How HTTPS encrypts the pipe in 1 round trip before HTTP messages flow, and how multiplexing speeds up parallel API fetches.",
+                caption: "**Key takeaway:** **TLS 1.3** authenticates the server via a **CA-signed X.509 certificate** and establishes encryption in **1-RTT**. **HTTP/2** removes browser connection bottlenecks via stream multiplexing; **HTTP/3 (QUIC)** eliminates TCP head-of-line blocking on lossy mobile networks.",
+                svg: `<svg viewBox="0 0 820 365" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TLS 1.3 Handshake and HTTP Evolution Diagram">
+  <defs>
+    <marker id="arr-p3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-purple)" />
+    </marker>
+    <marker id="arr-b3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-blue)" />
+    </marker>
+    <marker id="arr-e3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-emerald)" />
+    </marker>
+  </defs>
+
+  <text x="300" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text-primary)">TLS 1.3 Handshake + Encrypted HTTP Exchange</text>
+  <rect x="44" y="34" width="120" height="28" rx="6" fill="var(--bg-tertiary)" stroke="var(--border-color)"/>
+  <text x="104" y="52" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text-primary)">Web Browser</text>
+  <rect x="424" y="34" width="144" height="28" rx="6" fill="var(--bg-tertiary)" stroke="var(--border-color)"/>
+  <text x="496" y="52" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text-primary)">API / IdP (:443)</text>
+
+  <line x1="104" y1="62" x2="104" y2="188" stroke="var(--border-color)" stroke-width="1.5"/>
+  <line x1="496" y1="62" x2="496" y2="188" stroke="var(--border-color)" stroke-width="1.5"/>
+
+  <line x1="108" y1="84" x2="488" y2="94" stroke="var(--accent-purple)" stroke-width="2" marker-end="url(#arr-p3)"/>
+  <text x="300" y="81" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--accent-purple)">1. ClientHello (TLS 1.3 + KeyShare + SNI)</text>
+
+  <line x1="492" y1="118" x2="112" y2="128" stroke="var(--accent-purple)" stroke-width="2" marker-end="url(#arr-p3)"/>
+  <text x="300" y="115" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--accent-purple)">2. ServerHello + X.509 Certificate + Finished (1-RTT!)</text>
+
+  <line x1="108" y1="152" x2="488" y2="160" stroke="var(--accent-blue)" stroke-width="2" marker-end="url(#arr-b3)"/>
+  <text x="300" y="148" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--accent-blue)">3. Encrypted HTTP Request: GET /v1/orders (Headers + Bearer)</text>
+
+  <line x1="492" y1="176" x2="112" y2="184" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-e3)"/>
+  <text x="300" y="173" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--accent-emerald)">4. Encrypted HTTP Response: 200 OK + JSON Body</text>
+
+  <rect x="598" y="40" width="198" height="142" rx="8" fill="rgba(139,92,246,0.09)" stroke="var(--accent-purple)" stroke-width="1.2"/>
+  <text x="697" y="64" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent-purple)">CA Chain of Trust (PKI)</text>
+  <text x="697" y="88" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Browser checks server cert</text>
+  <text x="697" y="106" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">against OS/Browser Root CAs.</text>
+  <text x="697" y="132" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Asymmetric keys negotiate</text>
+  <text x="697" y="150" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">fast symmetric AES session</text>
+  <text x="697" y="168" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">encryption in 1 round trip.</text>
+
+  <line x1="24" y1="202" x2="796" y2="202" stroke="var(--border-color)" stroke-width="1"/>
+  <text x="410" y="222" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text-primary)">HTTP Evolution: How Parallel API Requests Travel</text>
+
+  <rect x="24" y="236" width="246" height="114" rx="8" fill="var(--bg-primary)" stroke="var(--border-color)"/>
+  <text x="147" y="258" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-amber)">HTTP/1.1 (Over TCP)</text>
+  <rect x="40" y="272" width="60" height="18" rx="4" fill="rgba(245,158,11,0.2)" stroke="var(--accent-amber)"/>
+  <text x="70" y="285" text-anchor="middle" font-size="9.5" fill="var(--text-primary)">Req 1</text>
+  <rect x="108" y="272" width="60" height="18" rx="4" fill="rgba(245,158,11,0.2)" stroke="var(--accent-amber)"/>
+  <text x="138" y="285" text-anchor="middle" font-size="9.5" fill="var(--text-primary)">Req 2</text>
+  <rect x="176" y="272" width="60" height="18" rx="4" fill="rgba(245,158,11,0.2)" stroke="var(--accent-amber)"/>
+  <text x="206" y="285" text-anchor="middle" font-size="9.5" fill="var(--text-primary)">Req 3</text>
+  <text x="147" y="312" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">One response at a time per socket.</text>
+  <text x="147" y="330" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">HTTP Head-of-Line (HOL) blocking.</text>
+
+  <rect x="287" y="236" width="246" height="114" rx="8" fill="var(--bg-primary)" stroke="var(--accent-blue)" stroke-width="1.3"/>
+  <text x="410" y="258" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-blue)">HTTP/2 (Over Single TCP)</text>
+  <rect x="303" y="268" width="214" height="10" rx="3" fill="rgba(59,130,246,0.25)"/>
+  <rect x="303" y="282" width="160" height="10" rx="3" fill="rgba(6,182,212,0.28)"/>
+  <rect x="303" y="296" width="190" height="10" rx="3" fill="rgba(16,185,129,0.28)"/>
+  <text x="410" y="324" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Multiplexed parallel streams + HPACK.</text>
+  <text x="410" y="340" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">Still shares 1 TCP loss-recovery pipe.</text>
+
+  <rect x="550" y="236" width="246" height="114" rx="8" fill="var(--bg-primary)" stroke="var(--accent-emerald)" stroke-width="1.3"/>
+  <text x="673" y="258" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-emerald)">HTTP/3 (QUIC Over UDP)</text>
+  <rect x="566" y="268" width="214" height="10" rx="3" fill="rgba(16,185,129,0.28)"/>
+  <rect x="566" y="282" width="175" height="10" rx="3" fill="rgba(59,130,246,0.25)"/>
+  <rect x="566" y="296" width="200" height="10" rx="3" fill="rgba(139,92,246,0.28)"/>
+  <text x="673" y="324" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Independent streams + built-in TLS 1.3.</text>
+  <text x="673" y="340" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">No TCP HOL blocking + fast 0/1-RTT.</text>
+</svg>`
+              },
+              {
+                id: "diag-cors",
+                icon: "🛡️",
+                label: "4. CORS Preflight",
+                title: "Same-Origin Policy (SOP) & CORS Preflight OPTIONS Flow",
+                subtitle: "Why calling https://api.example.com from https://app.example.com with JSON or Bearer headers triggers an automatic OPTIONS check.",
+                caption: "**Key takeaway:** **CORS is enforced by the browser**, not by `curl` or server-to-server calls. Never return `Access-Control-Allow-Origin: *` when `Access-Control-Allow-Credentials: true` is enabled—whitelist explicit origins instead.",
+                svg: `<svg viewBox="0 0 820 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CORS Preflight Sequence Diagram">
+  <defs>
+    <marker id="arr-a4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-amber)" />
+    </marker>
+    <marker id="arr-b4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-blue)" />
+    </marker>
+    <marker id="arr-e4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-emerald)" />
+    </marker>
+  </defs>
+
+  <rect x="30" y="16" width="240" height="52" rx="8" fill="rgba(59,130,246,0.12)" stroke="var(--accent-blue)" stroke-width="1.5"/>
+  <text x="150" y="37" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-blue)">Frontend Origin (Browser)</text>
+  <text x="150" y="55" text-anchor="middle" font-size="11" fill="var(--text-secondary)">https://app.example.com</text>
+
+  <rect x="315" y="24" width="190" height="36" rx="18" fill="rgba(244,63,94,0.12)" stroke="var(--accent-rose)" stroke-width="1.2"/>
+  <text x="410" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent-rose)">Different Host → Cross-Origin!</text>
+
+  <rect x="550" y="16" width="240" height="52" rx="8" fill="rgba(16,185,129,0.12)" stroke="var(--accent-emerald)" stroke-width="1.5"/>
+  <text x="670" y="37" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-emerald)">Backend API Origin</text>
+  <text x="670" y="55" text-anchor="middle" font-size="11" fill="var(--text-secondary)">https://api.example.com</text>
+
+  <line x1="150" y1="68" x2="150" y2="326" stroke="var(--border-color)" stroke-width="1.8"/>
+  <line x1="670" y1="68" x2="670" y2="326" stroke="var(--border-color)" stroke-width="1.8"/>
+
+  <rect x="38" y="84" width="224" height="34" rx="6" fill="var(--bg-tertiary)" stroke="var(--border-color)"/>
+  <text x="150" y="105" text-anchor="middle" font-size="10.5" fill="var(--text-primary)">1. JS calls fetch(POST, JSON + Bearer)</text>
+
+  <line x1="154" y1="142" x2="662" y2="142" stroke="var(--accent-amber)" stroke-width="2" marker-end="url(#arr-a4)"/>
+  <text x="410" y="134" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent-amber)">2. Browser sends Preflight: OPTIONS /v1/orders</text>
+  <text x="410" y="158" text-anchor="middle" font-size="10" fill="var(--text-muted)">Origin: https://app.example.com | Access-Control-Request-Headers: Authorization, Content-Type</text>
+
+  <line x1="666" y1="190" x2="158" y2="190" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-e4)"/>
+  <text x="410" y="182" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent-emerald)">3. 204 No Content (API explicitly permits origin &amp; headers)</text>
+  <text x="410" y="206" text-anchor="middle" font-size="10" fill="var(--text-muted)">Access-Control-Allow-Origin: https://app.example.com | Allow-Methods: POST | Allow-Headers: Authorization, Content-Type</text>
+
+  <line x1="154" y1="246" x2="662" y2="246" stroke="var(--accent-blue)" stroke-width="2" marker-end="url(#arr-b4)"/>
+  <text x="410" y="238" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent-blue)">4. Browser now sends real request: POST /v1/orders</text>
+  <text x="410" y="262" text-anchor="middle" font-size="10" fill="var(--text-muted)">Authorization: Bearer &lt;token&gt; + JSON body</text>
+
+  <line x1="666" y1="296" x2="158" y2="296" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-e4)"/>
+  <text x="410" y="288" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent-emerald)">5. 200 OK + JSON (with Access-Control-Allow-Origin) → Exposed to JS!</text>
+  <text x="410" y="314" text-anchor="middle" font-size="10" fill="var(--text-muted)">If Allow-Origin is missing or mismatched, browser blocks JS from reading the response.</text>
+</svg>`
+              },
+              {
+                id: "diag-protocols",
+                icon: "🔄",
+                label: "5. REST vs SSE vs WS",
+                title: "Web Communication Patterns: REST vs Server-Sent Events vs WebSockets",
+                subtitle: "Choosing the right HTTP/TCP communication shape for standard API data fetching, one-way streams, and full-duplex realtime features.",
+                caption: "**Key takeaway:** Default to **REST over HTTP/JSON** for CRUD APIs and OIDC auth endpoints. Use **SSE** when only the server pushes updates (notifications, AI token streaming), and **WebSockets** when client and server exchange rapid two-way messages.",
+                svg: `<svg viewBox="0 0 820 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="REST vs SSE vs WebSockets Diagram">
+  <defs>
+    <marker id="arr-b5" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-blue)" />
+    </marker>
+    <marker id="arr-c5" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-cyan)" />
+    </marker>
+    <marker id="arr-e5" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-emerald)" />
+    </marker>
+    <marker id="arr-p5" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-purple)" />
+    </marker>
+  </defs>
+
+  <rect x="20" y="20" width="248" height="280" rx="10" fill="var(--bg-primary)" stroke="var(--accent-blue)" stroke-width="1.5"/>
+  <text x="144" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent-blue)">REST (HTTP Req / Res)</text>
+  <text x="64" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text-secondary)">Client</text>
+  <text x="224" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text-secondary)">API</text>
+  <line x1="64" y1="84" x2="64" y2="215" stroke="var(--border-color)" stroke-width="1.5"/>
+  <line x1="224" y1="84" x2="224" y2="215" stroke="var(--border-color)" stroke-width="1.5"/>
+  <line x1="68" y1="106" x2="216" y2="118" stroke="var(--accent-blue)" stroke-width="2" marker-end="url(#arr-b5)"/>
+  <text x="144" y="102" text-anchor="middle" font-size="10" font-weight="600" fill="var(--accent-blue)">GET / POST / PUT</text>
+  <line x1="220" y1="146" x2="72" y2="158" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-e5)"/>
+  <text x="144" y="142" text-anchor="middle" font-size="10" font-weight="600" fill="var(--accent-emerald)">200 OK + JSON</text>
+  <text x="144" y="196" text-anchor="middle" font-size="10" fill="var(--text-muted)">Stateless per request</text>
+  <text x="144" y="246" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-primary)">Best For:</text>
+  <text x="144" y="266" text-anchor="middle" font-size="10" fill="var(--text-secondary)">CRUD APIs, data fetching,</text>
+  <text x="144" y="282" text-anchor="middle" font-size="10" fill="var(--text-secondary)">OIDC discovery &amp; /token calls</text>
+
+  <rect x="286" y="20" width="248" height="280" rx="10" fill="var(--bg-primary)" stroke="var(--accent-cyan)" stroke-width="1.5"/>
+  <text x="410" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent-cyan)">SSE (1-Way HTTP Stream)</text>
+  <text x="330" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text-secondary)">Client</text>
+  <text x="490" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text-secondary)">Server</text>
+  <line x1="330" y1="84" x2="330" y2="215" stroke="var(--border-color)" stroke-width="1.5"/>
+  <line x1="490" y1="84" x2="490" y2="215" stroke="var(--border-color)" stroke-width="1.5"/>
+  <line x1="334" y1="102" x2="482" y2="112" stroke="var(--accent-cyan)" stroke-width="2" marker-end="url(#arr-c5)"/>
+  <text x="410" y="98" text-anchor="middle" font-size="10" font-weight="600" fill="var(--accent-cyan)">GET /stream (Keep Open)</text>
+  <line x1="486" y1="138" x2="338" y2="146" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-e5)"/>
+  <text x="410" y="134" text-anchor="middle" font-size="10" fill="var(--accent-emerald)">data: event 1</text>
+  <line x1="486" y1="168" x2="338" y2="176" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-e5)"/>
+  <text x="410" y="164" text-anchor="middle" font-size="10" fill="var(--accent-emerald)">data: event 2</text>
+  <line x1="486" y1="198" x2="338" y2="206" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-e5)"/>
+  <text x="410" y="194" text-anchor="middle" font-size="10" fill="var(--accent-emerald)">data: event 3</text>
+  <text x="410" y="246" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-primary)">Best For:</text>
+  <text x="410" y="266" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Live feeds, notifications,</text>
+  <text x="410" y="282" text-anchor="middle" font-size="10" fill="var(--text-secondary)">AI/LLM token streaming</text>
+
+  <rect x="552" y="20" width="248" height="280" rx="10" fill="var(--bg-primary)" stroke="var(--accent-purple)" stroke-width="1.5"/>
+  <text x="676" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent-purple)">WebSockets (Full-Duplex)</text>
+  <text x="596" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text-secondary)">Client</text>
+  <text x="756" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text-secondary)">Server</text>
+  <line x1="596" y1="84" x2="596" y2="215" stroke="var(--border-color)" stroke-width="1.5"/>
+  <line x1="756" y1="84" x2="756" y2="215" stroke="var(--border-color)" stroke-width="1.5"/>
+  <line x1="600" y1="102" x2="748" y2="110" stroke="var(--accent-purple)" stroke-width="2" marker-end="url(#arr-p5)"/>
+  <text x="676" y="98" text-anchor="middle" font-size="10" font-weight="600" fill="var(--accent-purple)">HTTP 101 Upgrade</text>
+  <line x1="600" y1="140" x2="748" y2="148" stroke="var(--accent-blue)" stroke-width="2" marker-end="url(#arr-b5)"/>
+  <text x="676" y="136" text-anchor="middle" font-size="10" fill="var(--accent-blue)">Client Frame →</text>
+  <line x1="752" y1="170" x2="604" y2="178" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-e5)"/>
+  <text x="676" y="166" text-anchor="middle" font-size="10" fill="var(--accent-emerald)">← Server Frame</text>
+  <line x1="600" y1="198" x2="748" y2="206" stroke="var(--accent-blue)" stroke-width="2" marker-end="url(#arr-b5)"/>
+  <text x="676" y="216" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">Persistent 2-way TCP tunnel</text>
+  <text x="676" y="246" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-primary)">Best For:</text>
+  <text x="676" y="266" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Chat, multiplayer games,</text>
+  <text x="676" y="282" text-anchor="middle" font-size="10" fill="var(--text-secondary)">collaborative editors</text>
+</svg>`
+              },
+              {
+                id: "diag-oidc",
+                icon: "🪪",
+                label: "6. OIDC & IdP Auth Flow",
+                title: "OIDC Authentication & API Authorization Over HTTP (Auth Code + PKCE)",
+                subtitle: "How front-channel browser redirects, back-channel HTTPS token exchanges, JWKS public keys, and Bearer API calls fit together.",
+                caption: "**Key takeaway:** **OIDC** runs completely on standard HTTPS, `302` redirects, and JSON. The **ID Token** proves who logged in (**AuthN**), while the **Access Token** sent in `Authorization: Bearer` proves what API endpoints the caller can access (**AuthZ**).",
+                svg: `<svg viewBox="0 0 820 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="OIDC Authorization Code Flow with PKCE Diagram">
+  <defs>
+    <marker id="arr-b6" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-blue)" />
+    </marker>
+    <marker id="arr-p6" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-purple)" />
+    </marker>
+    <marker id="arr-c6" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-cyan)" />
+    </marker>
+    <marker id="arr-e6" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-emerald)" />
+    </marker>
+  </defs>
+
+  <rect x="28" y="14" width="180" height="44" rx="8" fill="rgba(59,130,246,0.12)" stroke="var(--accent-blue)" stroke-width="1.5"/>
+  <text x="118" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-blue)">Browser / Web App</text>
+  <text x="118" y="50" text-anchor="middle" font-size="10" fill="var(--text-secondary)">https://app.example.com</text>
+
+  <rect x="315" y="14" width="190" height="44" rx="8" fill="rgba(139,92,246,0.12)" stroke="var(--accent-purple)" stroke-width="1.5"/>
+  <text x="410" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-purple)">Identity Provider (IdP)</text>
+  <text x="410" y="50" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Auth0 / Okta / Google / Keycloak</text>
+
+  <rect x="612" y="14" width="180" height="44" rx="8" fill="rgba(16,185,129,0.12)" stroke="var(--accent-emerald)" stroke-width="1.5"/>
+  <text x="702" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-emerald)">Resource API</text>
+  <text x="702" y="50" text-anchor="middle" font-size="10" fill="var(--text-secondary)">https://api.example.com</text>
+
+  <line x1="118" y1="58" x2="118" y2="372" stroke="var(--border-color)" stroke-width="1.8"/>
+  <line x1="410" y1="58" x2="410" y2="372" stroke="var(--border-color)" stroke-width="1.8"/>
+  <line x1="702" y1="58" x2="702" y2="372" stroke="var(--border-color)" stroke-width="1.8"/>
+
+  <line x1="698" y1="86" x2="418" y2="86" stroke="var(--accent-purple)" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arr-p6)"/>
+  <text x="556" y="79" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--accent-purple)">1. GET /.well-known/openid-configuration + jwks.json</text>
+
+  <line x1="122" y1="132" x2="402" y2="132" stroke="var(--accent-blue)" stroke-width="2" marker-end="url(#arr-b6)"/>
+  <text x="264" y="124" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent-blue)">2. Front-Channel 302 → /authorize</text>
+  <text x="264" y="147" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">scope=openid profile, state, code_challenge (PKCE)</text>
+
+  <line x1="406" y1="184" x2="126" y2="184" stroke="var(--accent-cyan)" stroke-width="2" marker-end="url(#arr-c6)"/>
+  <text x="264" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent-cyan)">3. User logs in at IdP → 302 Callback</text>
+  <text x="264" y="199" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">?code=auth_code&amp;state=... (password never touches app)</text>
+
+  <line x1="122" y1="234" x2="402" y2="234" stroke="var(--accent-purple)" stroke-width="2" marker-end="url(#arr-p6)"/>
+  <text x="264" y="226" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent-purple)">4. Back-Channel POST /oauth/token</text>
+  <line x1="406" y1="256" x2="126" y2="256" stroke="var(--accent-purple)" stroke-width="2" marker-end="url(#arr-p6)"/>
+  <text x="264" y="272" text-anchor="middle" font-size="10" font-weight="600" fill="var(--accent-purple)">Returns ID Token (AuthN) + Access Token (AuthZ)</text>
+
+  <line x1="122" y1="308" x2="694" y2="308" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-e6)"/>
+  <text x="410" y="300" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent-emerald)">5. GET /api/orders  |  Authorization: Bearer &lt;access_token&gt;</text>
+
+  <line x1="698" y1="346" x2="126" y2="346" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-e6)"/>
+  <text x="410" y="338" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--accent-emerald)">6. Verify JWT with cached JWKS → 200 OK (or 401 / 403)</text>
+</svg>`
+              }
+            ]
+          },
           commands: [
-            { cmd: "dig +trace api.github.com", desc: "Trace DNS resolution path from root servers to authoritative server" },
-            { cmd: "curl -v --trace-time https://httpbin.org/get", desc: "Inspect TLS handshake, headers, and timings" },
-            { cmd: "curl -X OPTIONS -H 'Origin: http://localhost:3000' -H 'Access-Control-Request-Method: POST' -i https://api.example.com", desc: "Test CORS preflight request directly" },
-            { cmd: "openssl s_client -connect github.com:443", desc: "Verify SSL certificate chain and expiration dates" }
+            { cmd: "dig +short api.github.com && dig +trace api.github.com | head -n 20", desc: "Resolve a domain's IP addresses and trace DNS resolution from root servers" },
+            { cmd: "curl -v --trace-time https://httpbin.org/get", desc: "Inspect DNS lookup, TLS 1.3 handshake, ALPN protocol (HTTP/2), and response headers with timestamps" },
+            { cmd: "curl -i -H \"Accept: application/json\" -H \"Authorization: Bearer YOUR_TOKEN\" https://httpbin.org/bearer", desc: "Simulate an authenticated REST API fetch sending an OIDC/OAuth Bearer token" },
+            { cmd: "curl -i -X OPTIONS -H \"Origin: http://localhost:3000\" -H \"Access-Control-Request-Method: POST\" -H \"Access-Control-Request-Headers: Authorization, Content-Type\" https://httpbin.org/anything", desc: "Test a browser CORS preflight request for an authenticated cross-origin JSON API call" },
+            { cmd: "curl -s https://accounts.google.com/.well-known/openid-configuration | jq '{issuer, authorization_endpoint, token_endpoint, jwks_uri}'", desc: "Fetch and inspect an Identity Provider's live OIDC discovery endpoints over HTTPS" },
+            { cmd: "openssl s_client -connect github.com:443 -servername github.com </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates", desc: "Verify an API or IdP's TLS certificate subject, issuing CA, and expiration dates" }
           ],
           labs: [
             {
-              title: "Lab 4.1: Build an HTTP Server from Raw TCP Sockets",
-              goal: "Write a minimal TCP server in Node.js or Python using raw sockets (not Express/Flask) that accepts a connection, parses the raw HTTP request string, and replies with a valid HTTP/1.1 response string.",
-              task: "Demonstrate that HTTP is just formatted text sent over a TCP stream. Include status line, Content-Type, Content-Length, and double CRLF `\\r\\n\\r\\n`."
+              title: "Lab 4.1: Build a JSON HTTP API Server from Raw TCP Sockets",
+              goal: "Write a minimal TCP server in Node.js or Python using raw sockets (not Express/Flask) that accepts a connection, parses the raw HTTP request text, and replies with a valid HTTP/1.1 JSON response.",
+              task: "Prove that HTTP APIs are just formatted text riding over a TCP stream. Parse the request method/path, reply with `HTTP/1.1 200 OK`, `Content-Type: application/json`, `Content-Length`, double CRLF `\\r\\n\\r\\n`, and a JSON body—then verify it with `curl -v`."
             },
             {
-              title: "Lab 4.2: Demystifying CORS with Two Local Servers",
-              goal: "Set up Server A (Frontend on :3000) and Server B (Backend on :5000). Trigger a CORS error in the browser console, inspect the Preflight OPTIONS request in DevTools, and fix it properly with HTTP headers."
+              title: "Lab 4.2: Demystifying CORS & Authenticated `fetch()` Across Two Origins",
+              goal: "Run a frontend app on `http://localhost:3000` and a backend JSON API on `http://localhost:5000`. Call `fetch()` with `Content-Type: application/json` and an `Authorization: Bearer` header, observe the CORS error and `OPTIONS` preflight in Browser DevTools, and fix it cleanly with explicit CORS headers.",
+              steps: [
+                "Create a frontend page on `:3000` that calls `fetch('http://localhost:5000/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer test-jwt' }, body: JSON.stringify({ theme: 'dark' }) })`.",
+                "Open Browser DevTools → Network tab and observe the browser blocking the response due to missing CORS headers.",
+                "Add a CORS handler on `:5000` that responds `204 No Content` to `OPTIONS` preflight requests with `Access-Control-Allow-Origin: http://localhost:3000`, `Access-Control-Allow-Methods: GET, POST, OPTIONS`, and `Access-Control-Allow-Headers: Authorization, Content-Type`.",
+                "Re-run the `fetch()` call and verify both the `OPTIONS` preflight and the `200 OK` JSON response succeed."
+              ]
+            },
+            {
+              title: "Lab 4.3: Trace an OIDC IdP Integration Over HTTP",
+              goal: "Inspect a real Identity Provider's OIDC discovery & JWKS endpoints with `curl`, trace the `/authorize` redirect URL parameters (including PKCE), and enforce `401` vs `403` on a protected API endpoint.",
+              steps: [
+                "Fetch `https://accounts.google.com/.well-known/openid-configuration` with `curl` and locate `authorization_endpoint`, `token_endpoint`, `userinfo_endpoint`, and `jwks_uri`.",
+                "Fetch the `jwks_uri` JSON and inspect the public RSA/EC keys (`kid`, `kty`, `alg`) that APIs use to verify JWT signatures locally.",
+                "Build a local API route `/api/admin` that returns `401 Unauthorized` when `Authorization: Bearer ...` is missing/malformed, `403 Forbidden` when the token lacks an `admin` role/scope, and `200 OK` when authorized—testing all three paths with `curl -i`."
+              ]
             }
           ],
           pitfalls: [
-            "Confusing 401 Unauthorized (unauthenticated - 'who are you?') with 403 Forbidden (authenticated but not permitted - 'you cannot do this').",
-            "Setting `Access-Control-Allow-Origin: *` in production when credentials (cookies/auth headers) are required.",
-            "Failing to understand HTTP Keep-Alive, resulting in costly repeated TCP + TLS handshakes for every micro-request."
+            "Confusing `401 Unauthorized` (missing, invalid, or expired credentials—'who are you?') with `403 Forbidden` (valid authentication, but insufficient permissions/scopes—'you cannot access this resource').",
+            "Setting `Access-Control-Allow-Origin: *` alongside `Access-Control-Allow-Credentials: true` (browsers explicitly reject wildcard origins when cookies or credentials are sent).",
+            "Exchanging an OIDC authorization code using a `client_secret` inside browser JavaScript instead of using **PKCE** (for public clients) or a secure backend server (for confidential clients).",
+            "Skipping request timeouts (`AbortController`) or failing to reuse HTTP Keep-Alive connections, causing hanging UI spinners and repeated TCP + TLS handshake latency on every API fetch."
           ],
           checkpoint: [
-            "I can explain what happens step-by-step from typing a URL in the browser to page render.",
-            "I can explain what causes a CORS error and how to fix it securely without wildcard hacks.",
-            "I know the difference between TCP and UDP, and why HTTP/3 switched to UDP (QUIC).",
-            "I can use `curl -v` and browser Network DevTools to inspect headers, cookies, and timings."
+            "I can explain IP, TCP, UDP, DNS, HTTP, and TLS in plain language and trace what happens on the network during a `fetch()` API call.",
+            "I can read HTTP request/response anatomy (`Method`, `Headers`, `Body`, `2xx`/`3xx`/`4xx`/`5xx`) and inspect latency and headers with `curl -v` and Browser DevTools.",
+            "I understand Same-Origin Policy, why `Authorization` or `Content-Type: application/json` headers trigger a CORS `OPTIONS` preflight, and how to configure CORS headers securely.",
+            "I know when to choose REST over HTTP, Server-Sent Events (SSE), or WebSockets for web app features.",
+            "I can trace an OIDC login and API authorization flow with an IdP: `/.well-known/openid-configuration`, `302` `/authorize` redirect with PKCE, back-channel `POST /token`, `jwks_uri` verification, and `Authorization: Bearer` headers."
           ]
         },
         {
@@ -727,34 +1242,375 @@ const CURRICULUM_DATA = {
           category: "Missing Core",
           badge: "Crucial",
           icon: "🏗️",
-          summary: "Browser Critical Rendering Path, Client vs Server Rendering (SSR/SSG/SPA), Session cookies vs JWTs, and OAuth2.",
+          summary: "Browser rendering & CSR/SSR/SSG delivery, Stateful Sessions vs JWTs, Cookie security flags, OAuth 2.0/OIDC, and BFF token storage.",
           whyItMatters: "Full stack engineers must understand both sides of the wire: how browsers parse HTML/CSS/JS and render pixels, and how user identity is securely verified across requests.",
           mentalModel: "The browser builds the DOM tree from HTML tokens, the CSSOM from styles, combines them into a Render Tree, calculates Layout (geometry), and Paints pixels. On the auth side, HTTP is stateless, so identity must be passed on every request via cryptographically signed tokens or session IDs.",
           keyConcepts: [
             {
-              name: "Critical Rendering Path",
-              desc: "DOM + CSSOM -> Render Tree -> Layout -> Paint -> Composite. Reflow vs Repaint, render-blocking scripts (`defer` vs `async`)."
-            },
-            {
-              name: "Rendering Architectures",
-              desc: "SPA (Single Page App - CSR), SSR (Server-Side Rendering), SSG (Static Site Generation), and Hybrid/Edge rendering tradeoffs (SEO, TTFB, TTI)."
+              name: "Browser Rendering & Page Delivery (CRP, CSR, SSR & SSG)",
+              desc: "**Basic explanation:** To turn code into pixels on screen (**Critical Rendering Path**), the browser parses HTML into the **DOM** and CSS into the **CSSOM**, combines visible nodes into a **Render Tree**, calculates sizes/positions (**Layout**), and draws pixels (**Paint & Composite**). Plain `<script>` tags pause HTML parsing, so use `defer` or `async` to avoid blocking first render. Where that HTML is built defines your **Rendering Architecture**: **CSR (SPA)** sends an empty HTML shell and renders in the browser via JS (rich interactivity, weaker SEO); **SSR** builds complete HTML on the server per request and **hydrates** JS events in the browser (fast first view + strong SEO); **SSG** pre-renders HTML once at build time for instant CDN delivery."
             },
             {
               name: "Stateful Sessions vs Stateless JWTs",
-              desc: "Session Cookies: stored in Redis/DB, invalidated server-side easily, vulnerable to CSRF. JWT: stateless, self-contained signed payload, difficult to revoke before expiration unless using blocklists/short expiry."
+              desc: "**Basic explanation:** Because HTTP is **stateless** (each request arrives independent of the last), applications must track who is logged in across requests using either a **server-side session** or a **self-contained token**. With **Stateful Session Cookies**, the server stores user data in **Redis** or a database and sends only an opaque random ID in a cookie—making instant logout/revocation easy, at the cost of a shared store lookup per request and CSRF defense needs. With **Stateless JWTs (JSON Web Tokens)**, the signed `Header.Payload.Signature` payload carries user claims (`sub`, `role`, `exp`) that any backend service can verify cryptographically without a database lookup—though individual tokens cannot be revoked early without a blocklist or short expiry windows (5–15 min)."
             },
             {
               name: "Cookie Security Flags",
-              desc: "`HttpOnly` (inaccessible to JavaScript, mitigates XSS cookie theft), `Secure` (HTTPS only), `SameSite=Strict/Lax/None` (CSRF defense)."
+              desc: "**Basic explanation:** Browsers automatically include cookies on matching HTTP requests, making them convenient for auth—but dangerous if left unprotected. Setting **`HttpOnly`** blocks JavaScript (`document.cookie`) from reading the cookie, preventing **XSS** scripts from stealing session IDs or refresh tokens. Setting **`Secure`** restricts the cookie to encrypted **HTTPS** connections only. Setting **`SameSite`** defends against **CSRF (Cross-Site Request Forgery)**: `Strict` never sends the cookie on cross-site requests, `Lax` (modern default) allows safe top-level link navigations while blocking cross-site `POST` submissions, and `None` (must pair with `Secure`) permits cross-site embedded requests."
             },
             {
               name: "OAuth 2.0 & OpenID Connect (OIDC)",
-              desc: "Authorization Code flow with PKCE, Access Tokens, Refresh Tokens, Identity Tokens, and third-party login (Google, GitHub)."
+              desc: "**Basic explanation:** Instead of every app storing passwords directly, **OAuth 2.0** provides delegated authorization (*what* an app can access) and **OIDC** layers user authentication (*who* the user is) on top using trusted Identity Providers like Google, GitHub, Auth0, or Okta. The modern standard is **Authorization Code Flow with PKCE**: the app creates a random `code_verifier` and hashed `code_challenge` before redirecting to the IdP, so even public browser apps can safely exchange the returned authorization code for tokens without exposing a `client_secret`. The response issues an **ID Token** (user identity claims), a short-lived **Access Token** (sent to APIs), and a **Refresh Token** (to silently obtain new access tokens)."
+            },
+            {
+              name: "Token Storage & the BFF (Backend-for-Frontend) Pattern",
+              desc: "**Basic explanation:** Where you store auth tokens in the browser decides what happens if a third-party script or XSS bug runs on your page. Storing long-lived tokens in `localStorage` or `sessionStorage` exposes them to any JavaScript on the origin. A safer pattern keeps short-lived **Access Tokens** in JavaScript memory only while storing **Refresh Tokens** in an `HttpOnly`, `Secure`, `SameSite` cookie with **refresh token rotation**. In high-security SPAs, a **BFF (Backend-for-Frontend)** proxy handles the OIDC token exchange on the server and issues only an `HttpOnly` session cookie to the browser, keeping all OAuth tokens completely out of browser JS."
             }
           ],
+          diagrams: {
+            sectionLabel: "📊 Visual Diagrams: Browsers, Rendering & Web Auth",
+            icon: "📊",
+            title: "Interactive Web Architecture & Auth Diagrams",
+            subtitle: "Visual walkthroughs of browser rendering & CSR/SSR/SSG delivery, Sessions vs JWTs, Cookie flags, OAuth 2.0/OIDC with PKCE, and BFF token storage.",
+            items: [
+              {
+                id: "diag-wa-rendering",
+                icon: "🎨",
+                label: "1. Rendering & CSR/SSR/SSG",
+                title: "Critical Rendering Path & Page Delivery (CSR vs SSR vs SSG)",
+                subtitle: "How a browser converts HTML/CSS/JS into pixels, and where HTML is generated across CSR, SSR, and SSG.",
+                caption: "**Key takeaway:** Keep `<script defer>` out of the critical path so HTML parsing isn't paused. Choose **SSG** for static content, **SSR** for SEO + dynamic pages, and **CSR** for highly interactive logged-in apps.",
+                svg: `<svg viewBox="0 0 820 345" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Browser Critical Rendering Path and CSR vs SSR vs SSG Diagram">
+  <defs>
+    <marker id="arr-wa-b1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-blue)" />
+    </marker>
+    <marker id="arr-wa-e1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-emerald)" />
+    </marker>
+  </defs>
+
+  <text x="410" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text-primary)">1. Browser Critical Rendering Path (HTML/CSS → Pixels)</text>
+
+  <rect x="24" y="38" width="116" height="44" rx="7" fill="rgba(59,130,246,0.12)" stroke="var(--accent-blue)" stroke-width="1.4"/>
+  <text x="82" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent-blue)">HTML → DOM</text>
+  <text x="82" y="73" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)">defer/async JS</text>
+
+  <rect x="24" y="92" width="116" height="40" rx="7" fill="rgba(139,92,246,0.12)" stroke="var(--accent-purple)" stroke-width="1.4"/>
+  <text x="82" y="110" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent-purple)">CSS → CSSOM</text>
+  <text x="82" y="124" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)">Style rules</text>
+
+  <line x1="140" y1="62" x2="184" y2="80" stroke="var(--accent-blue)" stroke-width="1.8" marker-end="url(#arr-wa-b1)"/>
+  <line x1="140" y1="110" x2="184" y2="92" stroke="var(--accent-blue)" stroke-width="1.8" marker-end="url(#arr-wa-b1)"/>
+
+  <rect x="190" y="58" width="136" height="56" rx="8" fill="rgba(6,182,212,0.12)" stroke="var(--accent-cyan)" stroke-width="1.4"/>
+  <text x="258" y="82" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent-cyan)">Render Tree</text>
+  <text x="258" y="100" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Visible nodes only</text>
+
+  <line x1="326" y1="86" x2="362" y2="86" stroke="var(--accent-blue)" stroke-width="1.8" marker-end="url(#arr-wa-b1)"/>
+
+  <rect x="368" y="58" width="130" height="56" rx="8" fill="rgba(245,158,11,0.12)" stroke="var(--accent-amber)" stroke-width="1.4"/>
+  <text x="433" y="82" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent-amber)">Layout</text>
+  <text x="433" y="100" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Box size &amp; position</text>
+
+  <line x1="498" y1="86" x2="534" y2="86" stroke="var(--accent-blue)" stroke-width="1.8" marker-end="url(#arr-wa-b1)"/>
+
+  <rect x="540" y="58" width="124" height="56" rx="8" fill="rgba(16,185,129,0.12)" stroke="var(--accent-emerald)" stroke-width="1.4"/>
+  <text x="602" y="82" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent-emerald)">Paint</text>
+  <text x="602" y="100" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Colors, text, borders</text>
+
+  <line x1="664" y1="86" x2="696" y2="86" stroke="var(--accent-emerald)" stroke-width="1.8" marker-end="url(#arr-wa-e1)"/>
+
+  <rect x="702" y="58" width="96" height="56" rx="8" fill="var(--bg-tertiary)" stroke="var(--border-color)" stroke-width="1.4"/>
+  <text x="750" y="82" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text-primary)">Composite</text>
+  <text x="750" y="100" text-anchor="middle" font-size="10" fill="var(--text-muted)">GPU pixels</text>
+
+  <line x1="24" y1="150" x2="796" y2="150" stroke="var(--border-color)" stroke-width="1"/>
+  <text x="410" y="172" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text-primary)">2. Rendering Architectures: Where Is HTML Built?</text>
+
+  <rect x="24" y="188" width="246" height="140" rx="8" fill="var(--bg-primary)" stroke="var(--accent-amber)" stroke-width="1.4"/>
+  <text x="147" y="210" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-amber)">CSR / SPA (In Browser)</text>
+  <text x="147" y="232" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">1. Server sends empty &lt;div id="root"&gt;</text>
+  <text x="147" y="250" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">2. Browser downloads JS + fetches API</text>
+  <text x="147" y="268" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">3. JS builds DOM client-side</text>
+  <text x="147" y="294" text-anchor="middle" font-size="10" font-weight="600" fill="var(--text-primary)">Best: Dashboards &amp; rich web apps</text>
+  <text x="147" y="312" text-anchor="middle" font-size="10" fill="var(--text-muted)">Tradeoff: Slower initial paint &amp; SEO</text>
+
+  <rect x="287" y="188" width="246" height="140" rx="8" fill="var(--bg-primary)" stroke="var(--accent-blue)" stroke-width="1.4"/>
+  <text x="410" y="210" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-blue)">SSR (Server Per Request)</text>
+  <text x="410" y="232" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">1. Server fetches data &amp; renders HTML</text>
+  <text x="410" y="250" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">2. Browser displays page immediately</text>
+  <text x="410" y="268" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">3. JS hydrates click/state handlers</text>
+  <text x="410" y="294" text-anchor="middle" font-size="10" font-weight="600" fill="var(--text-primary)">Best: Dynamic SEO &amp; personalized pages</text>
+  <text x="410" y="312" text-anchor="middle" font-size="10" fill="var(--text-muted)">Tradeoff: Higher server CPU per hit</text>
+
+  <rect x="550" y="188" width="246" height="140" rx="8" fill="var(--bg-primary)" stroke="var(--accent-emerald)" stroke-width="1.4"/>
+  <text x="673" y="210" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-emerald)">SSG (Built Ahead of Time)</text>
+  <text x="673" y="232" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">1. Build pipeline generates static HTML</text>
+  <text x="673" y="250" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">2. Files cached globally on CDN edges</text>
+  <text x="673" y="268" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">3. Instant TTFB with zero DB query</text>
+  <text x="673" y="294" text-anchor="middle" font-size="10" font-weight="600" fill="var(--text-primary)">Best: Docs, blogs, marketing sites</text>
+  <text x="673" y="312" text-anchor="middle" font-size="10" fill="var(--text-muted)">Tradeoff: Rebuilds needed for updates</text>
+</svg>`
+              },
+              {
+                id: "diag-wa-sessions-jwt",
+                icon: "🎫",
+                label: "2. Sessions vs JWTs",
+                title: "Stateful Session Cookies vs Stateless JWT Authentication",
+                subtitle: "How the server remembers who you are across stateless HTTP requests using Redis-backed sessions versus cryptographically signed JWTs.",
+                caption: "**Key takeaway:** **Sessions** are trivially revocable (delete the Redis key) and keep user data on the server. **JWTs** scale across independent microservices without a central session lookup, but must stay short-lived because they cannot be revoked early without a blocklist.",
+                svg: `<svg viewBox="0 0 820 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Stateful Sessions vs Stateless JWTs Diagram">
+  <defs>
+    <marker id="arr-wa-b2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-blue)" />
+    </marker>
+    <marker id="arr-wa-p2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-purple)" />
+    </marker>
+    <marker id="arr-wa-e2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-emerald)" />
+    </marker>
+  </defs>
+
+  <rect x="20" y="16" width="380" height="296" rx="10" fill="var(--bg-primary)" stroke="var(--accent-blue)" stroke-width="1.5"/>
+  <text x="210" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent-blue)">Stateful Session Cookie (Redis / DB)</text>
+
+  <rect x="40" y="64" width="90" height="34" rx="6" fill="var(--bg-tertiary)" stroke="var(--border-color)"/>
+  <text x="85" y="85" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-primary)">Browser</text>
+
+  <rect x="170" y="64" width="96" height="34" rx="6" fill="var(--bg-tertiary)" stroke="var(--border-color)"/>
+  <text x="218" y="85" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-primary)">API Server</text>
+
+  <rect x="296" y="64" width="84" height="34" rx="6" fill="rgba(244,63,94,0.12)" stroke="var(--accent-rose)"/>
+  <text x="338" y="85" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent-rose)">Redis</text>
+
+  <line x1="130" y1="76" x2="164" y2="76" stroke="var(--accent-blue)" stroke-width="1.8" marker-end="url(#arr-wa-b2)"/>
+  <line x1="266" y1="76" x2="290" y2="76" stroke="var(--accent-blue)" stroke-width="1.8" marker-end="url(#arr-wa-b2)"/>
+
+  <text x="42" y="126" font-size="10.5" fill="var(--text-secondary)">1. POST /login → Server writes session in Redis</text>
+  <text x="42" y="144" font-size="10" fill="var(--text-muted)">   Redis key: sid_9f82a → { userId: 42, role: "admin" }</text>
+  <text x="42" y="168" font-size="10.5" fill="var(--text-secondary)">2. Server sets Cookie: sid=sid_9f82a (HttpOnly)</text>
+  <text x="42" y="192" font-size="10.5" fill="var(--text-secondary)">3. Next request: Browser sends Cookie → API looks up</text>
+  <text x="42" y="210" font-size="10" fill="var(--text-muted)">   sid_9f82a in Redis on every request.</text>
+
+  <rect x="38" y="228" width="344" height="68" rx="6" fill="rgba(16,185,129,0.08)" stroke="var(--accent-emerald)" stroke-width="1"/>
+  <text x="50" y="248" font-size="10.5" font-weight="700" fill="var(--accent-emerald)">✓ Instant Logout / Revocation (delete Redis key)</text>
+  <text x="50" y="266" font-size="10.5" fill="var(--text-secondary)">• Needs shared Redis store across servers</text>
+  <text x="50" y="284" font-size="10.5" fill="var(--text-secondary)">• Must protect cookies with SameSite (CSRF)</text>
+
+  <rect x="420" y="16" width="380" height="296" rx="10" fill="var(--bg-primary)" stroke="var(--accent-purple)" stroke-width="1.5"/>
+  <text x="610" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent-purple)">Stateless JWT (Self-Contained Token)</text>
+
+  <rect x="440" y="64" width="105" height="34" rx="6" fill="rgba(139,92,246,0.12)" stroke="var(--accent-purple)"/>
+  <text x="492" y="85" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent-purple)">Header (alg)</text>
+
+  <rect x="553" y="64" width="118" height="34" rx="6" fill="rgba(6,182,212,0.12)" stroke="var(--accent-cyan)"/>
+  <text x="612" y="85" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent-cyan)">Payload (claims)</text>
+
+  <rect x="679" y="64" width="101" height="34" rx="6" fill="rgba(16,185,129,0.12)" stroke="var(--accent-emerald)"/>
+  <text x="729" y="85" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent-emerald)">Signature</text>
+
+  <text x="442" y="126" font-size="10.5" fill="var(--text-secondary)">1. Login / IdP signs JWT with private key</text>
+  <text x="442" y="144" font-size="10" fill="var(--text-muted)">   Claims: { sub: "42", role: "admin", exp: +15m }</text>
+  <text x="442" y="168" font-size="10.5" fill="var(--text-secondary)">2. Client sends Authorization: Bearer &lt;jwt&gt;</text>
+  <text x="442" y="192" font-size="10.5" fill="var(--text-secondary)">3. Any API verifies signature locally via public key</text>
+  <text x="442" y="210" font-size="10" fill="var(--text-muted)">   (no central DB/Redis call needed per request!)</text>
+
+  <rect x="438" y="228" width="344" height="68" rx="6" fill="rgba(139,92,246,0.08)" stroke="var(--accent-purple)" stroke-width="1"/>
+  <text x="450" y="248" font-size="10.5" font-weight="700" fill="var(--accent-purple)">✓ Scales effortlessly across APIs &amp; microservices</text>
+  <text x="450" y="266" font-size="10.5" fill="var(--text-secondary)">• Payload is Base64 (readable, NOT encrypted!)</text>
+  <text x="450" y="284" font-size="10.5" fill="var(--text-secondary)">• Valid until exp unless short-lived / blocklisted</text>
+</svg>`
+              },
+              {
+                id: "diag-wa-cookies",
+                icon: "🍪",
+                label: "3. Cookie Security Flags",
+                title: "How HttpOnly, Secure & SameSite Protect Browser Cookies",
+                subtitle: "What each Set-Cookie flag blocks when attackers attempt XSS theft, network sniffing, or CSRF attacks.",
+                caption: "**Key takeaway:** Every authentication or refresh cookie should include **`HttpOnly; Secure; SameSite=Lax`** (or `Strict` for sensitive apps). Never rely on cookies without `SameSite` or CSRF tokens.",
+                svg: `<svg viewBox="0 0 820 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cookie Security Flags Diagram">
+  <rect x="24" y="18" width="772" height="44" rx="8" fill="var(--bg-primary)" stroke="var(--accent-blue)" stroke-width="1.4"/>
+  <text x="410" y="45" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-blue)">Set-Cookie: refresh_token=xyz; HttpOnly; Secure; SameSite=Lax; Path=/auth</text>
+
+  <rect x="24" y="84" width="242" height="196" rx="10" fill="var(--bg-primary)" stroke="var(--accent-rose)" stroke-width="1.5"/>
+  <text x="145" y="112" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent-rose)">HttpOnly</text>
+  <text x="145" y="132" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-primary)">Defends Against: XSS Theft</text>
+  <rect x="42" y="148" width="206" height="48" rx="6" fill="rgba(244,63,94,0.1)" stroke="var(--accent-rose)" stroke-dasharray="4 3"/>
+  <text x="145" y="168" text-anchor="middle" font-size="10.5" fill="var(--accent-rose)">document.cookie → ""</text>
+  <text x="145" y="185" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">Blocked from JavaScript access</text>
+  <text x="145" y="222" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Even if injected JS runs on page,</text>
+  <text x="145" y="238" text-anchor="middle" font-size="10" fill="var(--text-secondary)">it cannot read or exfiltrate</text>
+  <text x="145" y="254" text-anchor="middle" font-size="10" fill="var(--text-secondary)">the session/refresh cookie.</text>
+
+  <rect x="289" y="84" width="242" height="196" rx="10" fill="var(--bg-primary)" stroke="var(--accent-emerald)" stroke-width="1.5"/>
+  <text x="410" y="112" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent-emerald)">Secure</text>
+  <text x="410" y="132" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-primary)">Defends Against: Sniffing</text>
+  <rect x="307" y="148" width="206" height="48" rx="6" fill="rgba(16,185,129,0.1)" stroke="var(--accent-emerald)"/>
+  <text x="410" y="168" text-anchor="middle" font-size="10.5" fill="var(--accent-emerald)">HTTPS ✓   |   HTTP ✕</text>
+  <text x="410" y="185" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">Encrypted TLS transport only</text>
+  <text x="410" y="222" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Browser refuses to attach cookie</text>
+  <text x="410" y="238" text-anchor="middle" font-size="10" fill="var(--text-secondary)">over plaintext HTTP requests</text>
+  <text x="410" y="254" text-anchor="middle" font-size="10" fill="var(--text-secondary)">(allows localhost in dev).</text>
+
+  <rect x="554" y="84" width="242" height="196" rx="10" fill="var(--bg-primary)" stroke="var(--accent-amber)" stroke-width="1.5"/>
+  <text x="675" y="112" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent-amber)">SameSite</text>
+  <text x="675" y="132" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-primary)">Defends Against: CSRF</text>
+  <rect x="572" y="148" width="206" height="48" rx="6" fill="rgba(245,158,11,0.1)" stroke="var(--accent-amber)"/>
+  <text x="675" y="168" text-anchor="middle" font-size="10.5" fill="var(--accent-amber)">evil.com → POST yourapp.com ✕</text>
+  <text x="675" y="185" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">Cookie withheld on cross-site POST</text>
+  <text x="675" y="222" text-anchor="middle" font-size="10" fill="var(--text-secondary)">• Strict: Same-site only</text>
+  <text x="675" y="238" text-anchor="middle" font-size="10" fill="var(--text-secondary)">• Lax: Top-level GET links OK</text>
+  <text x="675" y="254" text-anchor="middle" font-size="10" fill="var(--text-secondary)">• None + Secure: Cross-site OK</text>
+</svg>`
+              },
+              {
+                id: "diag-wa-oidc",
+                icon: "🔐",
+                label: "4. OAuth 2.0 & OIDC PKCE",
+                title: "OAuth 2.0 + OIDC Authorization Code Flow with PKCE",
+                subtitle: "Why PKCE protects browser and mobile apps without needing a client_secret, and how ID, Access, and Refresh tokens divide responsibilities.",
+                caption: "**Key takeaway:** Even if an attacker intercepts the `?code=...` in a redirect URL, they cannot exchange it at `/token` without the original `code_verifier` kept inside your app.",
+                svg: `<svg viewBox="0 0 820 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="OAuth 2.0 and OIDC PKCE Flow Diagram">
+  <defs>
+    <marker id="arr-wa-b4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-blue)" />
+    </marker>
+    <marker id="arr-wa-p4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-purple)" />
+    </marker>
+    <marker id="arr-wa-e4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="var(--accent-emerald)" />
+    </marker>
+  </defs>
+
+  <rect x="24" y="16" width="210" height="44" rx="8" fill="rgba(59,130,246,0.12)" stroke="var(--accent-blue)" stroke-width="1.5"/>
+  <text x="129" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-blue)">Web / Mobile App</text>
+  <text x="129" y="51" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)">Generates random code_verifier</text>
+
+  <rect x="330" y="16" width="210" height="44" rx="8" fill="rgba(139,92,246,0.12)" stroke="var(--accent-purple)" stroke-width="1.5"/>
+  <text x="435" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-purple)">Identity Provider (IdP)</text>
+  <text x="435" y="51" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)">Verifies user &amp; PKCE hash</text>
+
+  <line x1="129" y1="60" x2="129" y2="322" stroke="var(--border-color)" stroke-width="1.6"/>
+  <line x1="435" y1="60" x2="435" y2="322" stroke="var(--border-color)" stroke-width="1.6"/>
+
+  <line x1="133" y1="92" x2="427" y2="92" stroke="var(--accent-blue)" stroke-width="2" marker-end="url(#arr-wa-b4)"/>
+  <text x="282" y="84" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent-blue)">1. Redirect /authorize + code_challenge = SHA256(verifier)</text>
+
+  <line x1="431" y1="138" x2="137" y2="138" stroke="var(--accent-purple)" stroke-width="2" marker-end="url(#arr-wa-p4)"/>
+  <text x="282" y="130" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent-purple)">2. User logs in → Redirect back with ?code=abc&amp;state=xyz</text>
+
+  <line x1="133" y1="186" x2="427" y2="186" stroke="var(--accent-blue)" stroke-width="2" marker-end="url(#arr-wa-b4)"/>
+  <text x="282" y="178" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent-blue)">3. POST /token (code + raw code_verifier)</text>
+
+  <line x1="431" y1="234" x2="137" y2="234" stroke="var(--accent-emerald)" stroke-width="2" marker-end="url(#arr-wa-e4)"/>
+  <text x="282" y="226" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent-emerald)">4. IdP verifies SHA256(verifier) == challenge → Issues 3 Tokens</text>
+
+  <rect x="24" y="256" width="516" height="62" rx="8" fill="var(--bg-primary)" stroke="var(--border-color)"/>
+  <text x="40" y="278" font-size="10.5" font-weight="700" fill="var(--accent-blue)">ID Token (OIDC):</text>
+  <text x="148" y="278" font-size="10.5" fill="var(--text-secondary)">Who the user is (sub, name, email)</text>
+  <text x="40" y="298" font-size="10.5" font-weight="700" fill="var(--accent-emerald)">Access Token:</text>
+  <text x="148" y="298" font-size="10.5" fill="var(--text-secondary)">Short-lived API permission (Bearer)</text>
+
+  <rect x="564" y="24" width="232" height="294" rx="10" fill="var(--bg-primary)" stroke="var(--accent-cyan)" stroke-width="1.4"/>
+  <text x="680" y="52" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-cyan)">Why 3 Separate Tokens?</text>
+  <text x="580" y="84" font-size="10.5" font-weight="700" fill="var(--accent-blue)">1. ID Token (AuthN)</text>
+  <text x="580" y="102" font-size="10" fill="var(--text-secondary)">Read by your app UI/backend</text>
+  <text x="580" y="118" font-size="10" fill="var(--text-secondary)">to greet &amp; identify the user.</text>
+  <text x="580" y="152" font-size="10.5" font-weight="700" fill="var(--accent-emerald)">2. Access Token (AuthZ)</text>
+  <text x="580" y="170" font-size="10" fill="var(--text-secondary)">Short expiry (5–15 min).</text>
+  <text x="580" y="186" font-size="10" fill="var(--text-secondary)">Sent to APIs with scoped roles.</text>
+  <text x="580" y="220" font-size="10.5" font-weight="700" fill="var(--accent-purple)">3. Refresh Token</text>
+  <text x="580" y="238" font-size="10" fill="var(--text-secondary)">Kept in HttpOnly cookie or BFF.</text>
+  <text x="580" y="254" font-size="10" fill="var(--text-secondary)">Rotates silently to fetch new</text>
+  <text x="580" y="270" font-size="10" fill="var(--text-secondary)">Access Tokens without re-login.</text>
+</svg>`
+              },
+              {
+                id: "diag-wa-bff",
+                icon: "🏰",
+                label: "5. Token Storage & BFF",
+                title: "Where to Store Tokens: localStorage vs Memory + HttpOnly vs BFF",
+                subtitle: "Comparing browser token storage trade-offs against XSS exposure and why modern SPAs use HttpOnly refresh cookies or a BFF proxy.",
+                caption: "**Key takeaway:** Never store long-lived tokens in `localStorage`. Either keep a short-lived Access Token in JS memory with an **`HttpOnly` rotating Refresh Token**, or move all OAuth tokens server-side behind a **BFF**.",
+                svg: `<svg viewBox="0 0 820 315" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Token Storage and BFF Pattern Comparison Diagram">
+  <rect x="24" y="20" width="246" height="275" rx="10" fill="var(--bg-primary)" stroke="var(--accent-rose)" stroke-width="1.5"/>
+  <text x="147" y="46" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent-rose)">✕ Avoid: localStorage</text>
+  <rect x="44" y="66" width="206" height="58" rx="6" fill="rgba(244,63,94,0.1)" stroke="var(--accent-rose)"/>
+  <text x="147" y="88" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-primary)">Browser Storage (JS Readable)</text>
+  <text x="147" y="108" text-anchor="middle" font-size="9.5" fill="var(--accent-rose)">localStorage.getItem("jwt")</text>
+  <text x="147" y="156" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Any XSS bug or compromised</text>
+  <text x="147" y="174" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">npm script on the page can</text>
+  <text x="147" y="192" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">silently steal tokens &amp; send</text>
+  <text x="147" y="210" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">them to an attacker server.</text>
+  <text x="147" y="264" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent-rose)">High Blast Radius</text>
+
+  <rect x="287" y="20" width="246" height="275" rx="10" fill="var(--bg-primary)" stroke="var(--accent-blue)" stroke-width="1.5"/>
+  <text x="410" y="46" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent-blue)">✓ Memory + HttpOnly Refresh</text>
+  <rect x="307" y="66" width="206" height="48" rx="6" fill="rgba(59,130,246,0.1)" stroke="var(--accent-blue)"/>
+  <text x="410" y="87" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-primary)">Access Token (JS Memory)</text>
+  <text x="410" y="103" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">Short-lived (5–15 min)</text>
+  <rect x="307" y="126" width="206" height="48" rx="6" fill="rgba(16,185,129,0.1)" stroke="var(--accent-emerald)"/>
+  <text x="410" y="147" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-primary)">Refresh Token (Cookie)</text>
+  <text x="410" y="163" text-anchor="middle" font-size="9.5" fill="var(--accent-emerald)">HttpOnly + Secure + SameSite</text>
+  <text x="410" y="204" text-anchor="middle" font-size="10" fill="var(--text-secondary)">On page reload, POST /refresh</text>
+  <text x="410" y="220" text-anchor="middle" font-size="10" fill="var(--text-secondary)">rotates cookie &amp; gets new JWT.</text>
+  <text x="410" y="264" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent-blue)">Good SPA Security Balance</text>
+
+  <rect x="550" y="20" width="246" height="275" rx="10" fill="var(--bg-primary)" stroke="var(--accent-emerald)" stroke-width="1.5"/>
+  <text x="673" y="46" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent-emerald)">★ BFF Proxy (Highest Security)</text>
+  <rect x="570" y="66" width="206" height="48" rx="6" fill="var(--bg-tertiary)" stroke="var(--border-color)"/>
+  <text x="673" y="87" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-primary)">Browser: HttpOnly Session Only</text>
+  <text x="673" y="103" text-anchor="middle" font-size="9.5" fill="var(--accent-emerald)">Zero OAuth tokens in JS!</text>
+  <rect x="570" y="126" width="206" height="58" rx="6" fill="rgba(16,185,129,0.1)" stroke="var(--accent-emerald)"/>
+  <text x="673" y="147" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-primary)">BFF Server (Next.js / API)</text>
+  <text x="673" y="164" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)">Stores tokens in Redis &amp; adds</text>
+  <text x="673" y="178" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)">Authorization: Bearer to API</text>
+  <text x="673" y="216" text-anchor="middle" font-size="10" fill="var(--text-secondary)">IdP tokens never touch browser.</text>
+  <text x="673" y="264" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent-emerald)">Recommended for Sensitive Apps</text>
+</svg>`
+              }
+            ]
+          },
           commands: [
-            { cmd: "openssl rand -base64 32", desc: "Generate a cryptographically secure JWT secret key" },
-            { cmd: "curl -i -c cookie.txt -b cookie.txt http://localhost:4000/auth", desc: "Manage session cookies in terminal with curl" }
+            {
+              cmd: "curl -s -o /dev/null -w \"TTFB: %{time_starttransfer}s | Size: %{size_download} bytes | HTTP %{http_code}\\n\" https://example.com && curl -s https://example.com | head -n 30",
+              desc: "Measure TTFB and inspect the initial HTML response of a real app to distinguish SSR/SSG (full rendered markup) from CSR/SPA (empty shell like <div id=\"root\">)"
+            },
+            {
+              cmd: "curl -s https://example.com | grep -iE '<(script|link[^>]+stylesheet)' | head -n 20",
+              desc: "Audit <script> tags (defer/async vs render-blocking) and CSS links in a live page's HTML to spot Critical Rendering Path blockers"
+            },
+            {
+              cmd: "npx lighthouse http://localhost:3000 --only-categories=performance --view",
+              desc: "Run a real-browser Lighthouse audit against your app to inspect FCP, LCP, layout shifts (Reflows/CLS), TTI, and render-blocking assets"
+            },
+            {
+              cmd: "curl -sI https://github.com | grep -i '^set-cookie:'",
+              desc: "Inspect real Set-Cookie headers returned by a production server to check HttpOnly, Secure, Path, and SameSite flags"
+            },
+            {
+              cmd: "curl -i -c cookie.txt -b cookie.txt -X POST http://localhost:4000/auth/login -H \"Content-Type: application/json\" -d '{\"email\":\"dev@example.com\",\"password\":\"secret\"}' && cat cookie.txt",
+              desc: "Authenticate against a local app, save issued session/refresh cookies to cookie.txt, and inspect stored cookie attributes"
+            },
+            {
+              cmd: "curl -i -b cookie.txt -c cookie.txt -X POST http://localhost:4000/auth/refresh",
+              desc: "Replay the HttpOnly refresh cookie to rotate tokens and receive a new short-lived Access Token without touching localStorage"
+            },
+            {
+              cmd: "python3 -c 'import sys,base64,json; p=sys.argv[1].split(\".\"); print(json.dumps([json.loads(base64.urlsafe_b64decode(x+\"=\"*(-len(x)%4))) for x in p[:2]], indent=2))' \"$JWT\"",
+              desc: "Decode any real Access or ID Token JWT header and claims (sub, iss, aud, exp, scope) offline in your terminal without leaking tokens to web tools"
+            },
+            {
+              cmd: "VERIFIER=$(openssl rand -base64 32 | tr -d '=+/' | cut -c1-43) && CHALLENGE=$(printf \"%s\" \"$VERIFIER\" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=') && echo \"code_verifier=$VERIFIER\" && echo \"code_challenge=$CHALLENGE\"",
+              desc: "Generate a real RFC 7636 PKCE code_verifier and S256 code_challenge pair to test or trace an OIDC /authorize redirect flow"
+            },
+            {
+              cmd: "openssl rand -base64 32",
+              desc: "Generate a cryptographically secure 256-bit secret key for signing JWTs or encrypting server session cookies"
+            }
           ],
           labs: [
             {
@@ -1230,10 +2086,10 @@ const CURRICULUM_DATA = {
     {
       week: "Week 4",
       phase: "Phase 3",
-      title: "Computer Networking, DNS, TCP & HTTP Deep Dive",
-      focus: "TCP 3-way handshake, DNS record resolution, HTTP/1.1 vs HTTP/2/3, TLS handshake, headers, and cURL.",
-      deliverable: "Build an HTTP/1.1 server from raw TCP sockets in Node or Python and inspect with `curl -v`.",
-      mentor1on1: "Q&A on what happens under the hood when typing 'https://google.com' in a browser."
+      title: "Computer Networking, API Fetching, CORS & OIDC Over HTTP",
+      focus: "TCP/IP & UDP basics, DNS resolution, HTTP/1.1–3, TLS handshake, CORS preflight, REST/SSE/WebSockets, API data fetching, and IdP auth with OIDC.",
+      deliverable: "Build a raw TCP HTTP JSON server, fix cross-origin authenticated `fetch()` CORS errors, and inspect an OIDC IdP discovery & JWKS flow with `curl -v`.",
+      mentor1on1: "Trace an authenticated API `fetch()` and an OIDC login redirect/token exchange step-by-step across DNS, TCP, TLS, and HTTP."
     },
     {
       week: "Week 5",

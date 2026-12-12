@@ -1368,6 +1368,81 @@ kbd {
   border-radius: 4px;
 }
 
+/* Visual Concept Diagrams */
+.diagram-tabs-nav {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  padding-bottom: 0;
+}
+
+.diagram-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+}
+
+.diagram-header {
+  margin-bottom: 1rem;
+}
+
+.diagram-header h4 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 0.25rem;
+}
+
+.diagram-header p {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.diagram-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem;
+}
+
+.diagram-svg-wrap svg {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+  font-family: var(--font-sans);
+}
+
+.diagram-caption {
+  margin-top: 0.85rem;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--accent-blue);
+}
+
+.diagram-caption strong {
+  color: var(--text-primary);
+}
+
+.diagram-caption code {
+  background: var(--bg-tertiary);
+  padding: 0.12rem 0.35rem;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  border: 1px solid var(--border-color);
+  color: #38bdf8;
+}
+
+body.light-theme .diagram-caption code {
+  color: #0369a1;
+}
+
 /* Responsive adjustments */
 @media (max-width: 900px) {
   .sidebar {
